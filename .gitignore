@@ -1,0 +1,58 @@
+# ===========================
+# 通用
+# ===========================
+.DS_Store
+.idea/
+.vscode/
+*.log
+*.tmp
+
+# ===========================
+# 环境变量（绝不提交）
+# ===========================
+.env
+.env.local
+.env.production
+
+# ===========================
+# Flutter / Dart
+# ===========================
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/*.g.dart
+apps/mobile/*.freezed.dart
+apps/mobile/pubspec.lock
+
+# ===========================
+# Python (Backend)
+# ===========================
+apps/backend/__pycache__/
+apps/backend/**/__pycache__/
+apps/backend/*.pyc
+apps/backend/.venv/
+apps/backend/venv/
+apps/backend/.pytest_cache/
+apps/backend/.mypy_cache/
+apps/backend/.ruff_cache/
+
+# ===========================
+# Node.js (Admin Web)
+# ===========================
+apps/admin-web/node_modules/
+apps/admin-web/.next/
+apps/admin-web/out/
+apps/admin-web/.turbo/
+
+# ===========================
+# contracts（自动生成，可选择不提交）
+# ===========================
+# contracts/openapi.json
+
+# ===========================
+# 设计资产（二进制文件不入库）
+# ===========================
+*.fig
+*.sketch
+apps/*/docs/design/screens/*.psd

@@ -1,0 +1,52 @@
+# AI 趣学系统 / EduPlay
+
+> 智学，趣学，快乐成长。
+
+AI 趣学系统是一个面向 K12 学生的 AI 学习产品 Monorepo。
+
+## 产品矩阵
+
+| 端 | 品牌名 | 技术栈 | 目标用户 |
+|----|--------|--------|---------|
+| 移动端 | 趣学 EduPlay | Flutter + Riverpod | K12 学生 |
+| 管理后台 | 朵快乐教学辅助系统 | Next.js 14 + TypeScript | 教师、管理员 |
+| 后端服务 | — | Python FastAPI + MySQL 8.0+ | — |
+
+## 项目结构
+
+```
+ai_learning/
+├── apps/
+│   ├── mobile/          # 移动端 Flutter 应用 (EduPlay)
+│   ├── admin-web/       # 管理后台 Next.js
+│   └── backend/         # 后端服务 Python FastAPI
+├── contracts/           # API 接口契约（由后端自动生成）
+├── docs/                # 跨端全局文档
+├── infra/               # 运维资产
+├── scripts/             # 工具脚本
+├── Makefile             # 统一命令入口
+└── CLAUDE.md            # AI 开发上下文
+```
+
+## 快速开始
+
+```bash
+# 启动后端（需先配置 apps/backend/.env）
+make dev-backend
+
+# 启动管理后台
+make dev-web
+
+# 数据库迁移
+make migrate
+
+# 同步接口契约 → 生成前端类型
+make export-openapi && make gen-types && make gen-dart
+```
+
+## 开发文档
+
+- [系统架构](docs/architecture.md)
+- [业务术语表](docs/glossary.md)
+- [架构决策记录](docs/adr/)
+- [AI 开发上下文](CLAUDE.md)
