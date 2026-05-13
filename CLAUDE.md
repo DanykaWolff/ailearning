@@ -38,9 +38,9 @@ AI 趣学系统 Monorepo，包含三个子应用：
 ```
 backend Pydantic Schema
   → FastAPI 自动生成 /openapi.json
-  → make export-openapi → contracts/openapi.json
-  → make gen-types → admin-web/src/types/api.ts
-  → make gen-dart  → mobile Dart 模型
+  → task export-openapi → contracts/openapi.json
+  → task gen-types → admin-web/src/types/api.ts
+  → task gen-dart  → mobile Dart 模型
 ```
 
 ⚠️ 不要手动修改 `contracts/openapi.json`

@@ -1,0 +1,61 @@
+version: '3'
+
+vars:
+  # 根据操作系统自动选择 Python 解释器路径
+  PY_BIN: '{{if eq OS "windows"}}.venv/Scripts/python{{else}}.venv/bin/python{{end}}'
+
+tasks:
+  dev-backend:
+    desc: "启动后端开发服务器"
+    dir: apps/backend
+    cmds:
+      - '{{.PY_BIN}} -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000'
+
+  dev-web:
+    desc: "启动前端管理后台"
+    dir: apps/admin-web
+    cmds:
+      - npm run dev
+
+  migrate:
+    desc: "执行数据库迁移至最新版本"
+    dir: apps/backend
+    cmds:
+      - '{{.PY_BIN}} -m alembic upgrade head'
+
+  migrate-down:
+    desc: "回退数据库迁移（1个版本）"
+    dir: apps/backend
+    cmds:
+      - '{{.PY_BIN}} -m alembic downgrade -1'
+
+  migrate-create:
+    desc: "创建新的数据库迁移文件。用法: task migrate-create -- \"迁移描述\""
+    dir: apps/backend
+    cmds:
+      # 通过 {{.CLI_ARGS}} 接收命令行传入的参数，取代原本不兼容的 read 语法
+      - '{{.PY_BIN}} -m alembic revision --autogenerate -m "{{.CLI_ARGS}}"'
+
+  export-openapi:
+    desc: "从运行中的后端同步接口契约"
+    cmds:
+      - curl -sf http://localhost:8000/openapi.json > contracts/openapi.json
+      - echo "✅ contracts/openapi.json 已更新"
+
+  gen-types:
+    desc: "根据契约生成前端 TypeScript 类型"
+    cmds:
+      - npx openapi-typescript contracts/openapi.json -o apps/admin-web/src/types/api.ts
+      - echo "✅ TypeScript 类型已生成"
+
+  gen-dart:
+    desc: "根据契约生成移动端 Dart 模型"
+    dir: apps/mobile
+    cmds:
+      - dart run build_runner build --delete-conflicting-outputs
+      - echo "✅ Dart 模型已生成"
+
+  build:
+    desc: "构建后端 Docker 镜像"
+    cmds:
+      - docker build -t eduplay-backend ./apps/backend

@@ -24,7 +24,7 @@ ai_learning/
 ├── docs/                # 跨端全局文档
 ├── infra/               # 运维资产
 ├── scripts/             # 工具脚本
-├── Makefile             # 统一命令入口
+├── Taskfile.yml         # 统一跨平台命令入口
 └── CLAUDE.md            # AI 开发上下文
 ```
 
@@ -32,16 +32,16 @@ ai_learning/
 
 ```bash
 # 启动后端（需先配置 apps/backend/.env）
-make dev-backend
+task dev-backend
 
 # 启动管理后台
-make dev-web
+task dev-web
 
 # 数据库迁移
-make migrate
+task migrate
 
 # 同步接口契约 → 生成前端类型
-make export-openapi && make gen-types && make gen-dart
+task export-openapi && task gen-types && task gen-dart
 ```
 
 ## 开发文档
