@@ -132,6 +132,35 @@ FastAPI 自动生成文档：
 
 运行 `task export-openapi` 将接口同步到 `../../contracts/openapi.json`
 
+### ⚠️ Router Tag 命名规则（影响客户端代码生成）
+
+每个路由注册时**必须声明 `tags`**，且必须遭守以下规则：
+
+```python
+# app/main.py
+app.include_router(auth_router,     prefix="/api/v1/auth",     tags=["auth"])
+app.include_router(user_router,     prefix="/api/v1/users",    tags=["user"])
+app.include_router(ai_router,       prefix="/api/v1/ai",       tags=["ai"])
+app.include_router(learning_router, prefix="/api/v1/learning", tags=["learning"])
+app.include_router(pet_router,      prefix="/api/v1/pets",     tags=["pet"])
+```
+
+- ✅ `tags` 必须使用英文小写，与 `modules/` 目录名一致
+- ✅ `tag=auth` 自动生成 `AuthApi` 类（Pascal Case）
+- ❌ 禁止中文 tag（如 `["认证"]`）——会导致生成类名乱码
+- ❌ 禁止省略 `tags`——按模块生成无法过滤
+- ❌ 每个路由必须使用 `response_model`，否则 OpenAPI 无法生成正确 Schema
+
+### 客户端代码生成
+
+```bash
+task gen-all                          # 全量生成（TypeScript + Dart）
+task gen-types-module -- {mod}        # 按模块生成 TypeScript，如: -- auth
+task gen-dart-module -- {mod}         # 按模块生成 Dart，如: -- ai
+```
+
+生成代码放入 `generated/` 目录，禁止手动修改。
+
 ## 环境变量
 
 复制 `.env.example` 为 `.env` 并填入实际值。
@@ -143,8 +172,9 @@ FastAPI 自动生成文档：
 1. 在 `modules/{模块}/models.py` 定义 Model
 2. 在 `modules/{模块}/repository.py` 封装数据访问
 3. 运行 `task migrate-create -- "描述"` 生成迁移
-4. 在 `modules/{模块}/schemas/` 定义 Schema
+4. 在 `modules/{模块}/schemas/` 定义 Schema（Pydantic v2，必须指定 `response_model`）
 5. 在 `modules/{模块}/service.py` 实现业务逻辑
-6. 在 `modules/{模块}/routers/` 创建路由
-7. 在 `main.py` 中注册路由
+6. 在 `modules/{模块}/routers/` 创建路由（**必须声明 `tags=["模块名"]`**）
+7. 在 `main.py` 中注册路由（`tags` 使用英文小写）
 8. 运行 `task export-openapi` 同步契约
+9. 运行 `task gen-types-module -- {模块}` 和 `task gen-dart-module -- {模块}` 更新客户端

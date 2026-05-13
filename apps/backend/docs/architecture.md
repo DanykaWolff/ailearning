@@ -109,9 +109,9 @@ modules/user/
 │   ├── admin.py                   # 后台管理专用 DTO
 │   └── internal.py                # 内部系统调用 DTO
 ├── routers/                       # 🔌 接口层：按客户端拆分的 FastAPI 路由
-│   ├── app.py
-│   ├── web.py
-│   └── admin.py
+│   ├── app.py                     # 移动端路由（导出 router 对象）
+│   ├── web.py                     # Web 端路由
+│   └── admin.py                   # 管理后台路由
 └── prompts/                       # 🤖 AI 模块特有：Prompt 模版目录 (支持版本管理)
     ├── v1/
     │   ├── chat.txt
@@ -119,6 +119,29 @@ modules/user/
     ├── v2/
     │   └── chat.txt
     └── active.json                # 当前激活的 Prompt 版本配置
+```
+
+**路由导出规范**：
+- 每个 `routers/*.py` 文件必须导出一个 `router` 对象（`APIRouter` 实例）
+- 在 `main.py` 中通过 `app.include_router()` 聚合所有模块路由
+- FastAPI 会自动扫描所有路由和 Schema，生成完整的 OpenAPI 文档
+
+**示例**：
+```python
+# modules/user/routers/app.py
+from fastapi import APIRouter, Depends
+from app.modules.user.schemas.app import UserResponse
+from app.modules.user.service import UserService
+from app.core.dependencies import get_user_service
+
+router = APIRouter()  # 必须导出 router 对象
+
+@router.get("/{user_id}", response_model=UserResponse)
+async def get_user(
+    user_id: int,
+    service: UserService = Depends(get_user_service)
+):
+    return await service.get_user(user_id)
 ```
 
 ---
@@ -178,6 +201,42 @@ modules/user/
 ### 3.6 路由聚合 (`main.py`)
 - **职责**：在 `main.py` 中直接聚合所有业务模块的路由，统一挂载路由前缀（如 `/api/v1`）。
 - **原则**：保持简洁，避免额外的路由中间层，除非需要管理多个 API 版本。
+- **OpenAPI 自动生成**：FastAPI 会自动扫描所有注册的路由，生成完整的 OpenAPI 文档。
+
+**示例**：
+```python
+# app/main.py
+from fastapi import FastAPI
+from app.modules.auth.routers.app import router as auth_app_router
+from app.modules.user.routers.app import router as user_app_router
+from app.modules.ai.routers.app import router as ai_app_router
+
+app = FastAPI(
+    title="EduPlay API",
+    description="AI 趣学系统后端服务",
+    version="1.0.0",
+)
+
+# 聚合所有模块的路由
+# ⚠️ tags 必须使用英文小写，与 modules/ 目录名一致（影响客户端代码生成的类名）
+app.include_router(auth_app_router,     prefix="/api/v1/auth",     tags=["auth"])
+app.include_router(user_app_router,     prefix="/api/v1/users",    tags=["user"])
+app.include_router(ai_app_router,       prefix="/api/v1/ai",       tags=["ai"])
+app.include_router(learning_app_router, prefix="/api/v1/learning", tags=["learning"])
+app.include_router(pet_app_router,      prefix="/api/v1/pets",     tags=["pet"])
+
+# FastAPI 自动生成 OpenAPI 文档
+# 访问 http://localhost:8000/docs 查看 Swagger UI
+# 访问 http://localhost:8000/openapi.json 获取 OpenAPI JSON
+```
+
+**契约生成流程**：
+1. 各模块在 `routers/` 中定义路由，用 `tags=["模块名"]` 标记（英文小写）
+2. `main.py` 通过 `include_router()` 聚合所有模块路由
+3. FastAPI 自动扫描所有路由和 Schema，生成 `/openapi.json`
+4. 运行 `task export-openapi` 导出到 `contracts/openapi.json`
+5. 全量生成：`task gen-all`（TypeScript + Dart 同时生成）
+6. 按模块生成：`task gen-types-module -- auth` / `task gen-dart-module -- auth`
 
 ---
 
@@ -343,6 +402,68 @@ modules/user/
   - name: Run database migrations
     run: task migrate
   ```
+
+### 6.3 OpenAPI 契约生成与同步
+
+**生成工具**：统一使用 `openapi-generator-cli`，同时支持 TypeScript 和 Dart，支持全量和按模块生成。
+
+**完整工作流**：
+```bash
+# 1. 启动后端服务
+task dev-backend
+
+# 2. 导出 OpenAPI 契约
+task export-openapi
+
+# 3a. 全量生成所有客户端（初始化或大范围变更时）
+task gen-all
+
+# 3b. 按模块增量生成（日常开发推荐）
+task gen-types-module -- auth     # 仅生成 TypeScript auth 模块
+task gen-dart-module -- ai        # 仅生成 Dart ai 模块
+```
+
+**输出目录规范**：
+
+| 命令 | 输出路径 |
+|------|----------|
+| `task gen-types` | `apps/admin-web/src/lib/api/`（全量） |
+| `task gen-types-module -- {mod}` | `apps/admin-web/src/lib/api/{mod}/` |
+| `task gen-dart` | `apps/mobile/lib/core/network/generated/`（全量） |
+| `task gen-dart-module -- {mod}` | `apps/mobile/lib/core/network/generated/{mod}/` |
+
+> ⚠️ **禁止手动修改 `generated/` 目录下的文件**，所有变更由工具链重新生成。
+
+### 6.4 Router Tag 命名规范（契约生成前提）
+
+按模块生成依赖 `--api-filter` 选项，该选项基于 OpenAPI tag 名称过滤。**每个路由注册时必须声明正确的 `tags`**：
+
+```python
+# app/main.py
+app.include_router(auth_router,     prefix="/api/v1/auth",     tags=["auth"])
+app.include_router(user_router,     prefix="/api/v1/users",    tags=["user"])
+app.include_router(ai_router,       prefix="/api/v1/ai",       tags=["ai"])
+app.include_router(learning_router, prefix="/api/v1/learning", tags=["learning"])
+app.include_router(pet_router,      prefix="/api/v1/pets",     tags=["pet"])
+```
+
+**Tag 命名规则**：
+- ✅ 使用**英文小写**，与 `modules/` 下的目录名一致（`auth` → `modules/auth/`）
+- ✅ `tag=auth` 生成 `AuthApi` 类（Pascal Case 自动转换）
+- ❌ 禁止使用中文 tag（如 `["认证"]`）——会导致生成的类名乱码
+- ❌ 禁止省略 `tags`——按模块生成无法过滤
+
+**工作原理**：
+1. 各模块 `routers/` 用 `tags=["模块名"]` 标记，Schema 作为 `response_model`
+2. `main.py` 聚合所有路由，FastAPI 生成 `/openapi.json`
+3. `task export-openapi` 导出契约
+4. `task gen-types-module -- {mod}` 过滤对应 tag，生成独立目录下的客户端
+5. 客户端各功能模块从对应子目录导入（`src/lib/api/auth/`），实现模块隔离
+
+**关键规范**：
+- 每个路由必须使用 `response_model` 指定返回类型，否则 OpenAPI 无法生成正确 Schema
+- Schema 必须使用 Pydantic v2 的 `model_config` 配置
+- 生成代码放入 `generated/` 目录，禁止手动修改，统一由工具链维护
 
 ---
 

@@ -39,17 +39,35 @@ tasks:
       - echo "✅ contracts/openapi.json 已更新"
 
   gen-types:
-    desc: "根据契约生成前端 TypeScript 类型"
+    desc: "全量生成 TypeScript 客户端（openapi-generator）"
     cmds:
-      - npx openapi-typescript contracts/openapi.json -o apps/admin-web/src/types/api.ts
-      - echo "✅ TypeScript 类型已生成"
+      - openapi-generator-cli generate -i contracts/openapi.json -g typescript-axios -o apps/admin-web/src/lib/api --additional-properties=supportsES6=true,withSeparateModelsAndApi=true,modelPackage=models,apiPackage=services
+      - echo "✅ TypeScript 客户端已全量生成 → apps/admin-web/src/lib/api"
+
+  gen-types-module:
+    desc: "按模块生成 TypeScript 客户端。用法: task gen-types-module -- auth"
+    cmds:
+      - openapi-generator-cli generate -i contracts/openapi.json -g typescript-axios -o apps/admin-web/src/lib/api/{{.CLI_ARGS}} --api-filter {{.CLI_ARGS}} --additional-properties=supportsES6=true,withSeparateModelsAndApi=true,modelPackage=models,apiPackage=services
+      - echo "✅ TypeScript [{{.CLI_ARGS}}] 已生成 → apps/admin-web/src/lib/api/{{.CLI_ARGS}}"
 
   gen-dart:
-    desc: "根据契约生成移动端 Dart 模型"
-    dir: apps/mobile
+    desc: "全量生成 Flutter Dart 客户端（openapi-generator）"
     cmds:
-      - dart run build_runner build --delete-conflicting-outputs
-      - echo "✅ Dart 模型已生成"
+      - openapi-generator-cli generate -i contracts/openapi.json -g dart-dio -o apps/mobile/lib/core/network/generated --additional-properties=pubName=eduplay_api,nullSafe=true,serializationLibrary=json_serializable
+      - echo "✅ Dart 客户端已全量生成 → apps/mobile/lib/core/network/generated"
+
+  gen-dart-module:
+    desc: "按模块生成 Flutter Dart 客户端。用法: task gen-dart-module -- auth"
+    cmds:
+      - openapi-generator-cli generate -i contracts/openapi.json -g dart-dio -o apps/mobile/lib/core/network/generated/{{.CLI_ARGS}} --api-filter {{.CLI_ARGS}} --additional-properties=pubName=eduplay_api,nullSafe=true,serializationLibrary=json_serializable
+      - echo "✅ Dart [{{.CLI_ARGS}}] 已生成 → apps/mobile/lib/core/network/generated/{{.CLI_ARGS}}"
+
+  gen-all:
+    desc: "全量生成所有客户端代码（TypeScript + Dart）"
+    cmds:
+      - task: gen-types
+      - task: gen-dart
+      - echo "✅ 所有客户端代码已全量生成完毕"
 
   build:
     desc: "构建后端 Docker 镜像"
