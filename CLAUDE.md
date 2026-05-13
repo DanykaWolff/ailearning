@@ -1,6 +1,7 @@
 # EduPlay — AI 开发上下文
 
 > AI 开发工具上下文文件，开始工作前请仔细阅读。
+> 🚨 **第一步要求：请务必优先查看 `STATUS.md` 了解项目当前进度！**
 
 ## 项目概述
 
@@ -22,6 +23,7 @@ AI 趣学系统 Monorepo，包含三个子应用：
 ## Monorepo 规则
 
 - 每个应用在 `apps/` 下独立，有自己的 `CLAUDE.md` 和 `docs/`
+- **进度追踪**：任何新开发任务开始前必须读取根目录 `STATUS.md`，完成里程碑后主动更新进度。
 - `contracts/openapi.json` 由 **backend 自动生成**，不要手写
 - 只影响单端的文档 → `apps/xxx/docs/`
 - 影响多端的决策 → 根 `docs/adr/`

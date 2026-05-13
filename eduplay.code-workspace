@@ -1,0 +1,32 @@
+{
+  "folders": [
+    {
+      "name": "⚙️ Backend (FastAPI)",
+      "path": "apps/backend"
+    },
+    {
+      "name": "💻 Admin (Next.js)",
+      "path": "apps/admin-web"
+    },
+    {
+      "name": "📱 Mobile (Flutter)",
+      "path": "apps/mobile"
+    },
+    {
+      "name": "📦 Monorepo Root",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.git": true,
+      "**/.DS_Store": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/.venv": true,
+      "**/build": true,
+      "**/.dart_tool": true
+    }
+  }
+}

@@ -25,6 +25,7 @@ ai_learning/
 ├── infra/               # 运维资产
 ├── scripts/             # 工具脚本
 ├── Taskfile.yml         # 统一跨平台命令入口
+├── STATUS.md            # 📈 项目开发进度追踪 (唯一真实来源)
 └── CLAUDE.md            # AI 开发上下文
 ```
 
@@ -46,6 +47,7 @@ task export-openapi && task gen-types && task gen-dart
 
 ## 开发文档
 
+- [项目开发进度 (STATUS)](STATUS.md)
 - [系统架构](docs/architecture.md)
 - [业务术语表](docs/glossary.md)
 - [架构决策记录](docs/adr/)
