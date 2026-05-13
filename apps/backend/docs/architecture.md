@@ -4,28 +4,61 @@
 
 ---
 
+## 技术栈
+
+| 库 | 版本 | 用途 |
+|----|------|------|
+| FastAPI | 最新 | Web 框架 |
+| SQLAlchemy | 2.x (async) | ORM |
+| asyncmy | 最新 | MySQL 异步高性能驱动 |
+| Alembic | 最新 | 数据库迁移 |
+| Pydantic | v2 | 数据校验和 Schema |
+| PyJWT | 最新 | JWT 认证 |
+| bcrypt | 最新 | 密码哈希 |
+| pydantic-settings | 最新 | 环境变量配置 |
+| uv | 最新 | 下一代极速包与环境管理 |
+| loguru | 最新 | 工业级异步日志 |
+| arq | 最新 | 基于 Redis 的异步任务队列 |
+| tenacity | 最新 | 重试机制 |
+
+---
+
 ## 1. 项目目录结构 (Project Structure)
 
 ### 1.1 根目录视图
 ```text
-. (Project Root)
+. (Backend Root)
 ├── app/                           # 🚀 后端核心代码 (见下方详细树状图)
-├── tests/                         # 🧪 自动化测试 (目录结构与 app/ 保持 1:1)
-├── migrations/                    # 📦 Alembic 数据库迁移文件
-├── scripts/                       # 🛠️ 开发/部署工具脚本 (Makefile, Dockerfile)
-└── pyproject.toml / requirements.txt
+├── tests/                         # 🧪 自动化测试 (按测试类型组织)
+├── alembic/                       # 📦 Alembic 数据库迁移文件
+├── docs/                          # � 架构文档
+├── .venv/                         # Python 虚拟环境 (uv 管理)
+├── alembic.ini                    # Alembic 配置文件
+├── pyproject.toml                 # uv 项目配置与依赖管理
+├── uv.lock                        # uv 锁定文件
+├── Dockerfile                     # Docker 镜像构建
+├── .env.example                   # 环境变量模板
+└── CLAUDE.md                      # AI 开发上下文
 ```
+
+**说明**：
+- 本项目使用 **uv** 作为包管理工具，不再使用 `requirements.txt`
+- 数据库迁移文件存放在 `alembic/` 目录（由 Alembic 自动管理）
+- 部署相关任务通过 Monorepo 根目录的 `Taskfile.yml` 统一执行
 
 ### 1.2 App 内部树状图
 ```text
 app/
-├── core/                          # 🚦 全局基础设施（无业务）
-│   ├── config.py                  # 环境变量配置
+├── core/                          # 🚦 全局基础设施（无业务逻辑）
+│   ├── config.py                  # 环境变量配置 (pydantic-settings)
 │   ├── database.py                # SQLAlchemy Async Session & 引擎池
 │   ├── redis.py                   # Redis 连接池
 │   ├── security.py                # JWT / Password Hash / 加密工具
 │   ├── logger.py                  # Loguru 日志配置
-│   └── exceptions.py              # 全局异常定义 (BusinessException)
+│   ├── exceptions.py              # 全局异常定义 (BusinessException)
+│   ├── responses.py               # 统一标准响应结构
+│   ├── pagination.py              # Cursor (游标) 分页标准
+│   └── dependencies.py            # FastAPI 依赖注入工厂函数
 │
 ├── clients/                       # 🔌 第三方服务封装 (对外集成)
 │   ├── openai_client.py           # AI 核心调用 (Retry, Timeout, Fallback)
@@ -33,12 +66,9 @@ app/
 │   ├── sms_client.py              # 短信服务
 │   └── email_client.py            # 邮件服务
 │
-├── shared/                        # 📦 全局共享代码
-│   ├── responses/
-│   │   ├── response.py            # 统一标准响应结构
-│   │   └── pagination.py          # Cursor (游标) 分页标准
+├── shared/                        # 📦 跨模块共享的业务代码
 │   ├── constants/                 # 全局常量
-│   ├── enums/                     # 跨模块共享枚举
+│   ├── enums/                     # 跨模块共享枚举 (如用户角色、订单状态)
 │   └── utils/                     # 杂项工具 (时间、格式转换)
 │
 ├── middleware/                    # 🛡️ HTTP 中间件
@@ -47,7 +77,7 @@ app/
 │   ├── auth.py                    # 登录态校验与注入
 │   └── cors.py                    # 跨域配置
 │
-├── workers/                       # ⚙️ 异步任务 (ARQ/Celery)
+├── workers/                       # ⚙️ 异步任务 (推荐使用 ARQ)
 │   ├── ai_tasks.py                # 耗时的 AI 文本/语音处理任务
 │   ├── email_tasks.py             # 邮件发送异步任务
 │   └── cron.py                    # 定时任务 (清理、汇总)
@@ -59,8 +89,7 @@ app/
 │   ├── learning/                  # 学习业务模块
 │   └── pet/                       # 宠物游戏模块
 │
-├── router.py                      # 🛤️ 全局路由聚合 (所有业务模块路由的统一汇集点)
-└── main.py                        # 🚀 FastAPI 入口 (App 实例化与中间件挂载)
+└── main.py                        # 🚀 FastAPI 入口 (App 实例化、中间件挂载、路由聚合)
 ```
 
 ---
@@ -83,7 +112,13 @@ modules/user/
 │   ├── app.py
 │   ├── web.py
 │   └── admin.py
-└── prompts/                       # 🤖 AI 模块特有：Prompt 模版目录
+└── prompts/                       # 🤖 AI 模块特有：Prompt 模版目录 (支持版本管理)
+    ├── v1/
+    │   ├── chat.txt
+    │   └── summarize.txt
+    ├── v2/
+    │   └── chat.txt
+    └── active.json                # 当前激活的 Prompt 版本配置
 ```
 
 ---
@@ -107,9 +142,42 @@ modules/user/
 - **Routers**：仅负责接收请求、参数初筛、调用 Service、并返回 Schema。
 - **禁止**：在 Router 中写任何 SQL 或复杂的业务判断。
 
-### 3.5 全局路由聚合 (`app/router.py`)
-- **职责**：作为所有业务模块接口的“总闸”。
-- **作用**：解耦 `main.py` 与各模块，统一挂载路由前缀（如 `/api/v1`），管理接口版本。
+### 3.5 依赖注入层 (`core/dependencies.py`)
+- **职责**：提供 FastAPI 的 `Depends()` 工厂函数，负责实例化 Service、Repository 和 Clients。
+- **作用**：解耦路由层与具体实现，提升可测试性（测试时可轻松 Mock 依赖）。
+- **示例**：
+  ```python
+  # core/dependencies.py
+  from fastapi import Depends
+  from sqlalchemy.ext.asyncio import AsyncSession
+  from redis.asyncio import Redis
+  
+  async def get_db() -> AsyncSession:
+      async with async_session_maker() as session:
+          yield session
+  
+  async def get_redis() -> Redis:
+      return redis_client
+  
+  def get_user_service(
+      db: AsyncSession = Depends(get_db),
+      redis: Redis = Depends(get_redis)
+  ) -> UserService:
+      repo = UserRepository(db)
+      return UserService(repo, redis)
+  
+  # modules/user/routers/app.py
+  @router.get("/users/{user_id}")
+  async def get_user(
+      user_id: int,
+      service: UserService = Depends(get_user_service)
+  ):
+      return await service.get_user(user_id)
+  ```
+
+### 3.6 路由聚合 (`main.py`)
+- **职责**：在 `main.py` 中直接聚合所有业务模块的路由，统一挂载路由前缀（如 `/api/v1`）。
+- **原则**：保持简洁，避免额外的路由中间层，除非需要管理多个 API 版本。
 
 ---
 
@@ -133,7 +201,22 @@ modules/user/
 - 排查问题时，只需通过日志搜索 `trace_id` 即可串起该请求触发的所有操作。
 
 ### 4.3 自动化测试体系 (`tests/`)
-- **目录对齐**：`tests/` 目录结构必须与 `app/` 保持 1:1 映射。
+- **目录结构**：按测试类型组织，而非严格 1:1 映射 `app/` 目录。
+  ```text
+  tests/
+  ├── unit/                        # 单元测试（按模块组织）
+  │   ├── test_user_service.py
+  │   ├── test_ai_service.py
+  │   └── test_learning_service.py
+  ├── integration/                 # 集成测试（按场景组织）
+  │   ├── test_auth_flow.py
+  │   ├── test_ai_learning_flow.py
+  │   └── test_payment_flow.py
+  ├── fixtures/                    # 共享测试数据和 Mock 对象
+  │   ├── user_fixtures.py
+  │   └── ai_fixtures.py
+  └── conftest.py                  # Pytest 全局配置
+  ```
 - **测试分级**：
   - **Unit Tests**：主要测试 `service.py`。使用 Mock 掉的 Repository 和 Clients，不连数据库，极速运行。
   - **Integration Tests**：测试 `repository.py` 和 `routers/`。连接临时测试数据库，验证真实的数据存储与接口链路。
@@ -142,15 +225,130 @@ modules/user/
 
 ## 5. AI 业务特殊规范
 
-- **Clients 封装**：禁止在 Service 中直接 `import openai`。必须使用 `app.clients.openai_client`，该 Client 负责处理重试、超时、Provider 切换及监控。
-- **Prompt 管理**：所有的 Prompt 文本必须存放在模块下的 `prompts/*.txt` 文件中，严禁硬编码在 Python 代码里。
+### 5.1 Clients 封装与错误处理
+- **封装原则**：禁止在 Service 中直接 `import openai`。必须使用 `app.clients.openai_client`。
+- **重试策略**：使用 `tenacity` 库实现指数退避重试。
+  - **重试次数**：默认 3 次
+  - **重试间隔**：指数退避（2s, 4s, 8s）
+  - **可重试错误**：`Timeout`, `RateLimitError` (429), `InternalServerError` (500)
+  - **不可重试错误**：`BadRequest` (400), `Unauthorized` (401), `Forbidden` (403)
+- **示例**：
+  ```python
+  # clients/openai_client.py
+  from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+  from openai import Timeout, RateLimitError, InternalServerError
+  
+  @retry(
+      stop=stop_after_attempt(3),
+      wait=wait_exponential(multiplier=1, min=2, max=10),
+      retry=retry_if_exception_type((Timeout, RateLimitError, InternalServerError))
+  )
+  async def chat_completion(messages: list, model: str = "gpt-4"):
+      # 调用 OpenAI API
+      ...
+  ```
+
+### 5.2 Prompt 版本管理
+- **目录结构**：所有 Prompt 文本必须存放在模块下的 `prompts/` 目录中，按版本号组织。
+  ```text
+  modules/ai/prompts/
+  ├── v1/
+  │   ├── chat.txt
+  │   └── summarize.txt
+  ├── v2/
+  │   ├── chat.txt              # 迭代后的新版本
+  │   └── summarize.txt
+  └── active.json               # 当前激活的版本配置
+  ```
+- **版本切换**：通过 `active.json` 配置当前使用的 Prompt 版本，支持灰度发布和 A/B 测试。
+  ```json
+  {
+    "chat": "v2",
+    "summarize": "v1"
+  }
+  ```
+- **禁止**：严禁在 Python 代码中硬编码 Prompt 文本。
+
+### 5.3 监控与可观测性
+- **API 响应时间监控**：在 `middleware/logging.py` 中记录每个请求的耗时。
+  ```python
+  # middleware/logging.py
+  import time
+  from loguru import logger
+  
+  @app.middleware("http")
+  async def log_requests(request: Request, call_next):
+      start_time = time.time()
+      response = await call_next(request)
+      duration = time.time() - start_time
+      logger.info(f"path={request.url.path} duration={duration:.3f}s status={response.status_code}")
+      return response
+  ```
+- **AI 调用监控**：在 `clients/openai_client.py` 中埋点记录：
+  - 调用次数、成功率、失败率
+  - 平均响应时间、P95/P99 延迟
+  - Token 消耗量（输入/输出）
+- **告警接入**：推荐接入 Sentry（异常监控）或 Prometheus + Grafana（指标监控）。
 
 ---
 
-## 6. 总结原则
+## 6. 环境配置与数据库迁移
 
-1.  **分层隔离**：`models` (数据库) ↔ `service` (业务) ↔ `schemas` (接口) 三者互不干扰。
-2.  **依赖注入**：Service 依赖 Repository 的抽象接口，提升可测试性。
-3.  **模块化单体**：模块间尽量通过 Service 调用或异步消息通信，为未来可能的微服务拆分预留空间。
+### 6.1 环境变量管理
+- **配置工具**：使用 `pydantic-settings` 管理环境变量，类型安全且支持自动校验。
+- **环境区分**：通过 `ENV` 变量区分开发/测试/生产环境。
+  ```python
+  # core/config.py
+  from pydantic_settings import BaseSettings
+  
+  class Settings(BaseSettings):
+      ENV: str = "development"  # development, testing, production
+      DATABASE_URL: str
+      REDIS_URL: str
+      OPENAI_API_KEY: str
+      
+      class Config:
+          env_file = ".env"
+          case_sensitive = True
+  
+  settings = Settings()
+  ```
+- **安全原则**：`.env` 文件不得提交到 Git，仅提交 `.env.example` 作为模板。
 
-**EduPlay Backend 架构设计旨在为“个人/小团队 AI 产品”提供最健康、最平衡的开发模型。**
+### 6.2 数据库迁移最佳实践
+- **自动生成迁移文件**（通过 Monorepo 根目录的 Taskfile）：
+  ```bash
+  # 在 Monorepo 根目录执行
+  task migrate-create -- "Add user table"
+  ```
+  实际执行：`cd apps/backend && uv run alembic revision --autogenerate -m "Add user table"`
+
+- **执行迁移**：
+  ```bash
+  # 在 Monorepo 根目录执行
+  task migrate
+  ```
+  实际执行：`cd apps/backend && uv run alembic upgrade head`
+
+- **回退迁移**：
+  ```bash
+  # 在 Monorepo 根目录执行
+  task migrate-down
+  ```
+  实际执行：`cd apps/backend && uv run alembic downgrade -1`
+
+- **CI/CD 集成**：在部署流程中通过 Taskfile 自动执行迁移。
+  ```yaml
+  # .github/workflows/deploy.yml
+  - name: Run database migrations
+    run: task migrate
+  ```
+
+---
+
+## 7. 总结原则
+
+1.  **分层隔离**：`models` (数据库) ↔ `repository` (数据访问) ↔ `service` (业务) ↔ `schemas` (接口) 四者职责清晰。
+2.  **依赖注入**：通过 `core/dependencies.py` 统一管理依赖，提升可测试性。
+3.  **错误处理**：统一的重试策略和异常处理，确保系统稳定性。
+4.  **监控可观测**：全链路追踪 + 性能监控 + 告警，快速定

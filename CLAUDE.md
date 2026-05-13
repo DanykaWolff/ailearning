@@ -16,9 +16,10 @@ AI 趣学系统 Monorepo，包含三个子应用：
 |----|------|---------|
 | Mobile | Flutter 3.x | Riverpod 2.x, GoRouter, Dio, freezed |
 | Admin Web | Next.js 14 (App Router) | TypeScript, Tailwind CSS, shadcn/ui |
-| Backend | Python FastAPI | SQLAlchemy 2.0 async, aiomysql, Alembic, Pydantic v2 |
+| Backend | Python FastAPI | SQLAlchemy 2.x async, asyncmy, Alembic, Pydantic v2, uv, arq, tenacity |
 | 数据库 | MySQL 8.0+ | charset=utf8mb4 |
 | 部署 | Docker | docker compose |
+| 任务管理 | Taskfile | 统一跨平台命令入口 |
 
 ## Monorepo 规则
 
@@ -49,11 +50,13 @@ backend Pydantic Schema
 
 ## 禁止事项
 
-- ❌ 路由层写业务逻辑（backend）
+- ❌ 路由层写业务逻辑（backend 必须遵循 Router → Service → Repository → Model 分层）
 - ❌ 手动修改 `contracts/` 文件
 - ❌ 未确认就新增三方依赖
 - ❌ 提交 `.env` 文件
 - ❌ Flutter 用 setState 管理业务状态
+- ❌ Backend 直接在 Service 中 import openai（必须使用 clients 封装）
+- ❌ Backend 硬编码 Prompt 文本（必须使用 prompts/ 目录按版本管理）
 
 ## 各端详细上下文
 

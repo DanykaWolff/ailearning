@@ -1,10 +1,14 @@
 # Backend 开发文档
 
+> 详细架构设计请参考：[architecture.md](./architecture.md)
+
 ## 快速启动
 
-```powershell
-# Windows PowerShell / Linux (在 apps/backend 目录下)
-# 推荐使用根目录的: task dev-backend
+```bash
+# 在 Monorepo 根目录执行（推荐）
+task dev-backend
+
+# 或在 apps/backend 目录下直接执行
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
@@ -14,45 +18,83 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ## 数据库迁移
 
-```powershell
+```bash
 # 创建迁移文件（检测 Model 变更自动生成）
-# 推荐使用根目录的: task migrate-create -- "描述"
-uv run alembic revision --autogenerate -m "描述"
+task migrate-create -- "描述"
 
 # 执行迁移
-# 推荐使用根目录的: task migrate
-uv run alembic upgrade head
+task migrate
 
-# 回滚
-# 推荐使用根目录的: task migrate-down
-uv run alembic downgrade -1
+# 回滚一个版本
+task migrate-down
 ```
 
 ## 新增功能的标准流程
 
 ```
-1. 在 app/models/ 定义 SQLAlchemy Model
-2. 在 app/models/__init__.py 中导入（Alembic 需要）
-3. 运行 alembic revision --autogenerate 生成迁移
-4. 在 app/schemas/ 定义 Pydantic Schema（请求/响应）
-5. 在 app/services/ 实现业务逻辑
-6. 在 app/api/v1/ 创建路由，调用 service
-7. 在 app/api/v1/__init__.py 注册路由
-8. 运行 task export-openapi 同步接口契约
+1. 在 app/modules/{模块}/models.py 定义 SQLAlchemy Model
+2. 在 app/modules/{模块}/repository.py 封装数据访问操作
+3. 运行 task migrate-create -- "描述" 生成迁移文件
+4. 在 app/modules/{模块}/schemas/ 定义 Pydantic Schema（请求/响应）
+5. 在 app/modules/{模块}/service.py 实现业务逻辑
+6. 在 app/modules/{模块}/routers/ 创建路由，通过依赖注入调用 service
+7. 在 app/main.py 中注册路由
+8. 运行 task export-openapi 同步接口契约到 contracts/openapi.json
 ```
 
-## 目录说明
+## 核心目录说明
 
 | 目录/文件 | 职责 |
 |-----------|------|
-| `app/main.py` | FastAPI 应用入口 |
-| `app/core/config.py` | 环境变量配置（pydantic-settings） |
-| `app/core/database.py` | 数据库连接、Session、Base |
-| `app/core/security.py` | JWT、密码哈希 |
-| `app/core/deps.py` | FastAPI 公共依赖（DbSession、CurrentUserId） |
-| `app/api/v1/` | 路由层（薄层，只调用 service） |
-| `app/services/` | 业务逻辑层 |
-| `app/models/` | SQLAlchemy ORM 模型（对应数据库表） |
-| `app/schemas/` | Pydantic v2 Schema（接口数据定义） |
-| `app/ai/` | AI 功能模块 |
+| `app/main.py` | FastAPI 应用入口、中间件挂载、路由聚合 |
+| `app/core/` | 全局基础设施（config, database, redis, security, logger, exceptions, responses, pagination, dependencies） |
+| `app/clients/` | 第三方服务封装（OpenAI, OSS, SMS, Email） |
+| `app/shared/` | 跨模块共享代码（constants, enums, utils） |
+| `app/middleware/` | HTTP 中间件（trace, logging, auth, cors） |
+| `app/workers/` | 异步任务（ARQ）和定时任务 |
+| `app/modules/` | 业务模块（垂直切片：models, repository, service, schemas, routers, prompts） |
 | `alembic/` | 数据库迁移文件 |
+| `tests/` | 自动化测试（unit, integration, fixtures） |
+
+## 分层职责
+
+- **models.py**：SQLAlchemy ORM 表映射，禁止包含业务逻辑
+- **repository.py**：封装所有数据库 CRUD 操作
+- **service.py**：核心业务逻辑编排层，聚合 Repository、Redis、Clients
+- **schemas/**：Pydantic v2 Schema，定义 API 输入输出契约
+- **routers/**：接口层，仅负责参数校验和调用 Service
+- **prompts/**：AI 模块的 Prompt 模版（按版本管理）
+
+## 技术栈
+
+| 库 | 版本 | 用途 |
+|----|------|------|
+| FastAPI | 最新 | Web 框架 |
+| SQLAlchemy | 2.x (async) | ORM |
+| asyncmy | 最新 | MySQL 异步驱动 |
+| Alembic | 最新 | 数据库迁移 |
+| Pydantic | v2 | 数据校验和 Schema |
+| PyJWT | 最新 | JWT 认证 |
+| bcrypt | 最新 | 密码哈希 |
+| pydantic-settings | 最新 | 环境变量配置 |
+| uv | 最新 | 包与环境管理 |
+| loguru | 最新 | 异步日志 |
+| arq | 最新 | 异步任务队列 |
+| tenacity | 最新 | 重试机制 |
+
+## 开发规范
+
+1. **严格分层**：Router → Service → Repository → Model
+2. **依赖注入**：通过 `core/dependencies.py` 统一管理
+3. **异步优先**：所有 DB 操作使用 async/await
+4. **统一响应**：使用 `core/responses.py` 标准响应结构
+5. **全链路追踪**：每个请求自动生成 trace_id
+6. **错误处理**：使用 `tenacity` 实现重试策略
+7. **Prompt 管理**：禁止硬编码，使用 `prompts/` 目录按版本管理
+8. **测试覆盖**：单元测试（Mock）+ 集成测试（真实 DB）
+
+## 环境变量
+
+复制 `.env.example` 为 `.env` 并填入实际值。
+
+⚠️ **绝不提交 `.env` 到 Git**
