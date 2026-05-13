@@ -7,22 +7,19 @@
 ## 工作流
 
 ```bash
-# 1. 确保后端正在运行
-make dev-backend
+# 1. 导出最新接口定义（无需手动启动后端）
+task export-openapi
 
-# 2. 导出最新接口定义
-make export-openapi
-
-# 3. 生成前端类型
-make gen-types    # → apps/admin-web/src/types/api.ts
-make gen-dart     # → apps/mobile/lib/core/network/api/
+# 2. 生成前端和移动端客户端
+task gen-types
+task gen-dart
 ```
 
 ## 文件说明
 
 | 文件 | 来源 | 说明 |
 |------|------|------|
-| `openapi.json` | 自动生成 | FastAPI 导出的完整接口规范 |
+| `openapi.json` | 自动生成 | FastAPI 应用导出的完整接口规范 |
 
 ## 在线文档
 

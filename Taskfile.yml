@@ -29,13 +29,25 @@ tasks:
     desc: "创建新的数据库迁移文件。用法: task migrate-create -- \"迁移描述\""
     dir: apps/backend
     cmds:
-      # 通过 {{.CLI_ARGS}} 接收命令行传入的参数，取代原本不兼容的 read 语法
       - uv run alembic revision --autogenerate -m "{{.CLI_ARGS}}"
 
-  export-openapi:
-    desc: "从运行中的后端同步接口契约"
+  test-backend:
+    desc: "运行后端基础测试"
+    dir: apps/backend
     cmds:
-      - curl -sf http://localhost:8000/openapi.json > contracts/openapi.json
+      - uv run pytest
+
+  redis-check:
+    desc: "验证后端 Redis 测试连接与基础 set/get/delete"
+    dir: apps/backend
+    cmds:
+      - uv run python -m app.scripts.redis_check
+
+  export-openapi:
+    desc: "从后端应用直接导出接口契约"
+    dir: apps/backend
+    cmds:
+      - uv run python -m app.scripts.export_openapi ../../contracts/openapi.json
       - echo "✅ contracts/openapi.json 已更新"
 
   gen-types:

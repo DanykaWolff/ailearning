@@ -16,18 +16,26 @@ if config.config_file_name is not None:
 
 # 导入所有 Model，让 autogenerate 能检测到表变更
 # 注意：每新增 Model 都要在这里导入
-from app.core.database import Base  # noqa: E402
 from app.core.config import settings  # noqa: E402
-import app.models  # noqa: E402, F401  # 导入所有 model
+from app.core.database import Base  # noqa: E402
+from app.modules import import_all_models  # noqa: E402
+
+import_all_models()
 
 target_metadata = Base.metadata
 
-# 从 .env 读取数据库 URL，覆盖 alembic.ini 里的占位符
-# aiomysql 是异步驱动，迁移时用同步驱动 pymysql
+
 def get_sync_url() -> str:
-    url = settings.DATABASE_URL
-    # 将异步驱动替换为同步驱动用于 offline/online 迁移
-    return url.replace("mysql+aiomysql://", "mysql+pymysql://")
+    return settings.DATABASE_URL
+
+
+def include_object(object_, name, type_, reflected, compare_to) -> bool:
+    # The development database may contain legacy or out-of-scope tables. This
+    # refactor must not generate destructive drops for tables not owned by the
+    # current SQLAlchemy metadata.
+    if reflected and compare_to is None:
+        return False
+    return True
 
 
 config.set_main_option("sqlalchemy.url", get_sync_url())
@@ -42,6 +50,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -52,6 +61,7 @@ def do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()

@@ -20,7 +20,7 @@
 
 - 后端使用 Pydantic v2 定义 Schema
 - FastAPI 自动生成 OpenAPI 文档（`/openapi.json`）
-- 通过 `make export-openapi` 同步到 `contracts/openapi.json`
+- 通过 `task export-openapi` 同步到 `contracts/openapi.json`
 - 前端通过代码生成获得类型安全的接口定义
 
 ## 部署架构

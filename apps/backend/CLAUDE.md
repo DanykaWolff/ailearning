@@ -27,7 +27,7 @@ AI 趣学系统后端服务，提供 RESTful API，由 Flutter 移动端和 Next
 | pydantic-settings | 最新 | 环境变量配置 |
 | uv | 最新 | 下一代极速包与环境管理 |
 | loguru | 最新 | 工业级异步日志 |
-| arq | 最新 | 基于 Redis 的异步任务队列 |
+| arq | 最新 | 基于 Redis 的异步任务队列（当前业务预置，暂不强依赖） |
 | tenacity | 最新 | 重试机制 |
 
 ## 目录结构（模块化单体架构）
@@ -62,7 +62,7 @@ app/
 │   ├── auth.py              # 登录态校验与注入
 │   └── cors.py              # 跨域配置
 │
-├── workers/                 # 异步任务 (ARQ)
+├── workers/                 # 异步任务 (ARQ，当前业务暂不强依赖)
 │   ├── ai_tasks.py          # 耗时的 AI 文本/语音处理任务
 │   ├── email_tasks.py       # 邮件发送异步任务
 │   └── cron.py              # 定时任务
@@ -131,6 +131,8 @@ FastAPI 自动生成文档：
 - OpenAPI JSON：http://localhost:8000/openapi.json
 
 运行 `task export-openapi` 将接口同步到 `../../contracts/openapi.json`
+
+Redis 基础设施已预置，开发测试地址为 `redis://172.18.0.240:6379/44`；当前业务功能不应假设 Redis 必须在线，除非对应功能明确需要缓存或后台任务。
 
 ### ⚠️ Router Tag 命名规则（影响客户端代码生成）
 

@@ -1,0 +1,1 @@
+"""System infrastructure validation module."""

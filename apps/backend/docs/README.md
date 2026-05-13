@@ -93,6 +93,12 @@ task migrate-down
 7. **Prompt 管理**：禁止硬编码，使用 `prompts/` 目录按版本管理
 8. **测试覆盖**：单元测试（Mock）+ 集成测试（真实 DB）
 
+## 当前基础设施状态
+
+- Redis 当前业务暂不强依赖，但 `core/redis.py` 和 `workers/` 已预置，开发测试地址为 `redis://172.18.0.240:6379/44`。
+- OpenAPI 契约通过 `task export-openapi` 直接从 FastAPI app 导出到 `contracts/openapi.json`。
+- Docker 构建基于 `uv`、`pyproject.toml` 和 `uv.lock`，不再使用 `requirements.txt`。
+
 ## 环境变量
 
 复制 `.env.example` 为 `.env` 并填入实际值。

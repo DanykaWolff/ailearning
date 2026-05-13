@@ -18,8 +18,11 @@
 - [x] 目录骨架与规范文档 (`docs/README.md`) 创建
 - [x] Python 依赖配置 (全面拥抱极速 `uv` 与 `pyproject.toml`) 已就绪
 - [x] FastAPI 项目入口文件初始化
-- [ ] 数据库模型 (Models) 初始化
+- [x] 后端轻量模块化单体基础架构破坏性重构完成
+- [x] 数据库模型 (Models) 初始化
 - [x] 第一个健康检查 (Health Check) 接口开发
+- [x] 日志、Trace、统一响应、Redis 工具、ARQ Worker、OpenAI Client 封装完成
+- [x] Alembic 基础迁移生成并执行至 head
 
 ### 💻 管理后台 (Admin Web - Next.js)
 - [x] 目录骨架创建
@@ -34,12 +37,14 @@
 ### 🔗 契约与构建 (Contracts & Infra)
 - [x] 统一跨平台命令入口 (`Taskfile.yml`) 搭建
 - [x] IDE 多根工作区 (`eduplay.code-workspace`) 配置
-- [ ] 首次生成并导出 `openapi.json` 契约
+- [x] 首次生成并导出 `openapi.json` 契约
 - [ ] 首次跨端生成前端和移动端代码模型 (`task gen-types`, `task gen-dart`)
 
 ---
 
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
-* **[最近更新]**: 后端全面转向 `uv` 作为包管理工具，废弃 `requirements.txt`；升级底层驱动为 `asyncmy`、`PyJWT`、`bcrypt` 等现代化库。后端首个 `/api/health` 接口成功跑通，基建跨入新阶段。
+* **[最近更新]**: 后端已按 `apps/backend/docs/architecture.md` 从早期扁平骨架破坏性重构为轻量模块化单体架构；日志、配置、数据库、Redis 工具、后台任务、OpenAI Client、契约生成与基础测试已形成闭环。
+* **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi.json`。
+* **[部署备注]**: 后端 Dockerfile 已改为 uv 构建，不再依赖 `requirements.txt`；本机 Docker Desktop Linux engine 未运行，镜像构建需在 Docker daemon 可用后复测。
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。

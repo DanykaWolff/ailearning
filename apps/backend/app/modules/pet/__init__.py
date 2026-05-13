@@ -1,0 +1,1 @@
+"""Pet game module skeleton."""

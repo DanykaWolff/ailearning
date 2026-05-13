@@ -18,7 +18,7 @@
 | pydantic-settings | 最新 | 环境变量配置 |
 | uv | 最新 | 下一代极速包与环境管理 |
 | loguru | 最新 | 工业级异步日志 |
-| arq | 最新 | 基于 Redis 的异步任务队列 |
+| arq | 最新 | 基于 Redis 的异步任务队列（当前业务预置，暂不强依赖） |
 | tenacity | 最新 | 重试机制 |
 
 ---
@@ -45,6 +45,7 @@
 - 本项目使用 **uv** 作为包管理工具，不再使用 `requirements.txt`
 - 数据库迁移文件存放在 `alembic/` 目录（由 Alembic 自动管理）
 - 部署相关任务通过 Monorepo 根目录的 `Taskfile.yml` 统一执行
+- Redis 当前作为基础设施能力预置，开发测试地址为 `redis://172.18.0.240:6379/44`，当前业务功能不强依赖 Redis 在线。
 
 ### 1.2 App 内部树状图
 ```text
@@ -409,16 +410,13 @@ app.include_router(pet_app_router,      prefix="/api/v1/pets",     tags=["pet"])
 
 **完整工作流**：
 ```bash
-# 1. 启动后端服务
-task dev-backend
-
-# 2. 导出 OpenAPI 契约
+# 1. 导出 OpenAPI 契约
 task export-openapi
 
-# 3a. 全量生成所有客户端（初始化或大范围变更时）
+# 2a. 全量生成所有客户端（初始化或大范围变更时）
 task gen-all
 
-# 3b. 按模块增量生成（日常开发推荐）
+# 2b. 按模块增量生成（日常开发推荐）
 task gen-types-module -- auth     # 仅生成 TypeScript auth 模块
 task gen-dart-module -- ai        # 仅生成 Dart ai 模块
 ```

@@ -28,7 +28,8 @@
 - MySQL 8.0 支持 JSON、窗口函数、CTE，功能完备
 - charset=utf8mb4 支持中文和 emoji
 
-### 不使用 Redis
+### Redis 使用策略
 
-- 当前阶段复杂度不需要
-- 如未来需要缓存或 Session 存储，再引入
+- 当前业务功能暂不强依赖 Redis，避免过早引入缓存复杂度
+- 后端基础架构预置 Redis 工具封装和 ARQ worker 配置，用于缓存、后台任务和后续 AI 异步处理
+- 开发测试 Redis 地址为 `redis://172.18.0.240:6379/44`

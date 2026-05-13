@@ -8,7 +8,7 @@ INPUT="contracts/openapi.json"
 OUTPUT="apps/admin-web/src/types/api.ts"
 
 if [ ! -f "$INPUT" ]; then
-  echo "❌ 找不到 $INPUT，请先运行 make export-openapi"
+  echo "❌ 找不到 $INPUT，请先运行 task export-openapi"
   exit 1
 fi
 

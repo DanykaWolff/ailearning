@@ -1,28 +1,18 @@
-# 使用多阶段构建减小镜像体积
-FROM python:3.11-slim AS builder
+FROM ghcr.io/astral-sh/uv:python3.11-bookworm-slim
 
 WORKDIR /app
 
-# 安装依赖
-COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt
+ENV UV_COMPILE_BYTECODE=1
+ENV UV_LINK_MODE=copy
+ENV PATH="/app/.venv/bin:$PATH"
 
-# ===========================
-# 最终镜像
-# ===========================
-FROM python:3.11-slim
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
 
-WORKDIR /app
+COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini ./alembic.ini
 
-# 从 builder 复制已安装的包
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
-
-# 复制应用代码
-COPY . .
-
-# 创建非 root 用户运行
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser
 
