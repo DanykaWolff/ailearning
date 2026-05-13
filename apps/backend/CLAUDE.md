@@ -18,12 +18,15 @@ AI 趣学系统后端服务，提供 RESTful API，由 Flutter 移动端和 Next
 |----|------|------|
 | FastAPI | 最新 | Web 框架 |
 | SQLAlchemy | 2.x (async) | ORM |
-| aiomysql | 最新 | MySQL 异步驱动 |
+| asyncmy | 最新 | MySQL 异步高性能驱动 |
 | Alembic | 最新 | 数据库迁移 |
 | Pydantic | v2 | 数据校验和 Schema |
-| python-jose | 最新 | JWT 认证 |
-| passlib | 最新 | 密码哈希 |
+| PyJWT | 最新 | JWT 认证 |
+| bcrypt | 最新 | 密码哈希 |
 | pydantic-settings | 最新 | 环境变量配置 |
+| uv | 最新 | 下一代极速包与环境管理 |
+| loguru | 最新 | 工业级异步日志 |
+| arq | 最新 | 基于 Redis 的异步任务队列 |
 
 ## 目录结构
 
@@ -68,7 +71,7 @@ FastAPI 自动生成文档：
 - Swagger：http://localhost:8000/docs
 - OpenAPI JSON：http://localhost:8000/openapi.json
 
-运行 `make export-openapi` 将接口同步到 `../../contracts/openapi.json`
+运行 `task export-openapi` 将接口同步到 `../../contracts/openapi.json`
 
 ## 环境变量
 

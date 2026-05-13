@@ -3,8 +3,9 @@
 ## 快速启动
 
 ```powershell
-# Windows PowerShell（在 apps/backend 目录下）
-.venv\Scripts\uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# Windows PowerShell / Linux (在 apps/backend 目录下)
+# 推荐使用根目录的: task dev-backend
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 访问：
@@ -15,13 +16,16 @@
 
 ```powershell
 # 创建迁移文件（检测 Model 变更自动生成）
-.venv\Scripts\alembic revision --autogenerate -m "描述"
+# 推荐使用根目录的: task migrate-create -- "描述"
+uv run alembic revision --autogenerate -m "描述"
 
 # 执行迁移
-.venv\Scripts\alembic upgrade head
+# 推荐使用根目录的: task migrate
+uv run alembic upgrade head
 
 # 回滚
-.venv\Scripts\alembic downgrade -1
+# 推荐使用根目录的: task migrate-down
+uv run alembic downgrade -1
 ```
 
 ## 新增功能的标准流程
@@ -34,7 +38,7 @@
 5. 在 app/services/ 实现业务逻辑
 6. 在 app/api/v1/ 创建路由，调用 service
 7. 在 app/api/v1/__init__.py 注册路由
-8. 运行 make export-openapi 同步接口契约
+8. 运行 task export-openapi 同步接口契约
 ```
 
 ## 目录说明

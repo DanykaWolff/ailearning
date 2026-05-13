@@ -16,10 +16,10 @@
 
 ### ⚙️ 后端服务 (Backend - Python FastAPI)
 - [x] 目录骨架与规范文档 (`docs/README.md`) 创建
-- [x] Python 依赖配置 (`pyproject.toml`, `requirements.txt`) 已就绪
-- [ ] FastAPI 项目入口文件初始化
+- [x] Python 依赖配置 (全面拥抱极速 `uv` 与 `pyproject.toml`) 已就绪
+- [x] FastAPI 项目入口文件初始化
 - [ ] 数据库模型 (Models) 初始化
-- [ ] 第一个健康检查 (Health Check) 接口开发
+- [x] 第一个健康检查 (Health Check) 接口开发
 
 ### 💻 管理后台 (Admin Web - Next.js)
 - [x] 目录骨架创建
@@ -41,4 +41,5 @@
 
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
-* **[最近更新]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。
+* **[最近更新]**: 后端全面转向 `uv` 作为包管理工具，废弃 `requirements.txt`；升级底层驱动为 `asyncmy`、`PyJWT`、`bcrypt` 等现代化库。后端首个 `/api/health` 接口成功跑通，基建跨入新阶段。
+* **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。
