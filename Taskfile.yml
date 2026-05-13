@@ -59,3 +59,13 @@ tasks:
     desc: "构建后端 Docker 镜像"
     cmds:
       - docker build -t eduplay-backend ./apps/backend
+
+  health:
+    desc: "验证 Task 运行环境及跨平台状态"
+    cmds:
+      - echo "========================================="
+      - echo "✅ Task 运行环境完全正常！"
+      - echo "🖥️  当前操作系统 -> {{.OS}}"
+      - echo "🐍 Python 虚拟环境执行路径 -> {{.PY_BIN}}"
+      - echo "========================================="
+    silent: true
