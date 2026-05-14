@@ -5,8 +5,8 @@
 ## 🎯 当前所处阶段
 
 - [x] **阶段零：项目骨架与规范确立 (Monorepo 架构、Taskfile、AI Context)**
-- [ ] **阶段一：各端框架初始化与基础设施打通** 👈 **我们在这里**
-- [ ] **阶段二：核心业务 API 与数据库表设计**
+- [x] **阶段一：各端框架初始化与基础设施打通**
+- [ ] **阶段二：核心业务 API 与数据库表设计** 👈 **我们在这里**
 - [ ] **阶段三：管理后台与移动端 UI 基础实现**
 - [ ] **阶段四：全链路跨端联调与功能完善**
 
@@ -23,6 +23,9 @@
 - [x] 第一个健康检查 (Health Check) 接口开发
 - [x] 日志、Trace、统一响应、Redis 工具、ARQ Worker、OpenAI Client 封装完成
 - [x] Alembic 基础迁移生成并执行至 head
+- [ ] Auth/User 跨端业务需求确认（核心账号策略已确认，PRD 草案持续补充：`docs/requirements/01-user-system.prd.md`）
+- [ ] Auth/User 数据模型与 API 契约设计
+- [ ] Auth/User 后端纵切实现与测试
 
 ### 💻 管理后台 (Admin Web - Next.js)
 - [x] 目录骨架创建
@@ -38,13 +41,14 @@
 - [x] 统一跨平台命令入口 (`Taskfile.yml`) 搭建
 - [x] IDE 多根工作区 (`eduplay.code-workspace`) 配置
 - [x] 首次生成并导出双端契约：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`
+- [x] 双契约文档与测试路径对齐完成
 - [ ] 首次跨端生成前端和移动端代码模型 (`task gen-types`, `task gen-dart`)
 
 ---
 
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
-* **[最近更新]**: 后端已按 `apps/backend/docs/architecture.md` 从早期扁平骨架破坏性重构为轻量模块化单体架构；日志、配置、数据库、Redis 工具、后台任务、OpenAI Client、契约生成与基础测试已形成闭环。
+* **[最近更新]**: 后端基础设施阶段已收束，正式进入阶段二：核心业务 API 与数据库表设计。已创建系统总览与用户系统 PRD 草案，并确认首期用户策略：学生不自注册、家长不自助注册、教师不创建/导入学生、同端允许多设备、学生首次登录强制改密且改密前可访问只读接口、首期二次确认密码用于家长确认兑换和管理员重置账号、管理员创建用户时手机号唯一、暂不做完整 RBAC。
 * **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 * **[部署备注]**: 后端 Dockerfile 已改为 uv 构建，不再依赖 `requirements.txt`；本机 Docker Desktop Linux engine 未运行，镜像构建需在 Docker daemon 可用后复测。
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。
