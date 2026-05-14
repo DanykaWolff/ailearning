@@ -7,6 +7,7 @@ from loguru import logger
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.responses import error_response
+from app.shared.enums.error_code import ErrorCode
 
 
 class BusinessException(Exception):
@@ -14,7 +15,7 @@ class BusinessException(Exception):
         self,
         message: str,
         *,
-        code: int = 40000,
+        code: int = ErrorCode.INTERNAL_SERVER_ERROR.value,
         status_code: int = status.HTTP_400_BAD_REQUEST,
         data: Any | None = None,
     ) -> None:
@@ -51,7 +52,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content=error_response(
-                code=42200,
+                code=ErrorCode.VALIDATION_ERROR.value,
                 msg="request validation failed",
                 data={"errors": exc.errors()},
             ).model_dump(),
@@ -62,5 +63,5 @@ def register_exception_handlers(app: FastAPI) -> None:
         logger.exception("unexpected server error")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content=error_response(code=50000, msg="internal server error").model_dump(),
+            content=error_response(code=ErrorCode.INTERNAL_SERVER_ERROR.value, msg="internal server error").model_dump(),
         )

@@ -2,6 +2,8 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.shared.constants.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+
 T = TypeVar("T")
 
 
@@ -15,4 +17,4 @@ class CursorPage(BaseModel, Generic[T]):
 
 class CursorParams(BaseModel):
     cursor: str | None = None
-    limit: int = Field(default=20, ge=1, le=100)
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)

@@ -63,6 +63,6 @@ def register_routes(app: FastAPI) -> None:
 app = create_app()
 
 
-@app.get("/health", response_model=ApiResponse[HealthData], tags=["system"])
+@app.get("/health", include_in_schema=False)
 async def root_health_check() -> ApiResponse[HealthData]:
     return success_response(SystemService().get_health())

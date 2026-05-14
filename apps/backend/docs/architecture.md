@@ -90,6 +90,10 @@ app/
 │   ├── learning/                  # 学习业务模块
 │   └── pet/                       # 宠物游戏模块
 │
+├── scripts/                       # 🛠️ 独立运行的辅助工具脚本
+│   ├── export_openapi.py          # 导出 OpenAPI 契约 JSON
+│   └── redis_check.py             # 验证 Redis 连接状态
+│
 └── main.py                        # 🚀 FastAPI 入口 (App 实例化、中间件挂载、路由聚合)
 ```
 

@@ -1,0 +1,8 @@
+# OpenAPI Generator Ignore
+# 告诉 openapi-generator 不要生成这些无关的发布脚本和隐藏文件
+
+.gitignore
+.npmignore
+git_push.sh
+README.md
+.openapi-generator/

@@ -26,27 +26,6 @@
           }
         }
       }
-    },
-    "/health": {
-      "get": {
-        "tags": [
-          "system"
-        ],
-        "summary": "Root Health Check",
-        "operationId": "root_health_check_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_HealthData_"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -56,11 +35,13 @@
           "code": {
             "type": "integer",
             "title": "Code",
+            "description": "业务状态码，0 表示成功，非 0 表示业务异常",
             "default": 0
           },
           "msg": {
             "type": "string",
             "title": "Msg",
+            "description": "提示信息或错误描述",
             "default": "success"
           },
           "data": {
@@ -71,11 +52,13 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "实际返回的业务数据载荷"
           },
           "trace_id": {
             "type": "string",
-            "title": "Trace Id"
+            "title": "Trace Id",
+            "description": "全链路追踪 ID，用于日志排查"
           }
         },
         "type": "object",
@@ -88,19 +71,23 @@
         "properties": {
           "status": {
             "type": "string",
-            "title": "Status"
+            "title": "Status",
+            "description": "系统整体运行状态，例如: 'ok'"
           },
           "app_name": {
             "type": "string",
-            "title": "App Name"
+            "title": "App Name",
+            "description": "后端应用的名称"
           },
           "version": {
             "type": "string",
-            "title": "Version"
+            "title": "Version",
+            "description": "当前运行的服务版本号"
           },
           "environment": {
             "type": "string",
-            "title": "Environment"
+            "title": "Environment",
+            "description": "当前运行环境，例如: 'development', 'production'"
           }
         },
         "type": "object",
@@ -110,7 +97,8 @@
           "version",
           "environment"
         ],
-        "title": "HealthData"
+        "title": "HealthData",
+        "description": "系统健康检查响应数据"
       }
     }
   }

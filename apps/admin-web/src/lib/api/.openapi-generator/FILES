@@ -1,0 +1,12 @@
+api.ts
+base.ts
+common.ts
+configuration.ts
+docs/ApiResponseHealthData.md
+docs/HealthData.md
+docs/SystemApi.md
+index.ts
+models/api-response-health-data.ts
+models/health-data.ts
+models/index.ts
+services/system-api.ts
