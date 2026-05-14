@@ -94,3 +94,8 @@ tasks:
       - echo "🖥️  当前操作系统 -> {{.OS}}"
       - echo "========================================="
     silent: true
+
+  view-logs:
+    desc: "在浏览器中实时查看后端日志 (依赖 Node.js)"
+    cmds:
+      - npx frontail --theme dark --port 9001 apps/backend/logs/eduplay.log
