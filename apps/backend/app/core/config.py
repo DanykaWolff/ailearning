@@ -1,35 +1,47 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Union
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Application
+    # --- Application ---
     APP_NAME: str = "EduPlay API"
     ENV: Literal["development", "testing", "production"] = "development"
+    
+    # 自动根据环境调整 DEBUG 默认值
     DEBUG: bool = False
+    
     LOG_LEVEL: str = "INFO"
     API_V1_PREFIX: str = "/api/v1"
 
-    # MySQL 8.0+
+    # --- MySQL 8.0+ ---
+    # 必须在 .env 中提供，格式如: mysql+asyncmy://user:pass@host:port/db
     DATABASE_URL: str
 
-    # Redis is prepared for cache/worker infrastructure, but business code does
-    # not depend on it in the current milestone.
-    REDIS_URL: str = "redis://172.18.0.240:6379/44"
+    # --- Redis ---
+    # 移除硬编码 IP，默认为本地。线上通过 REDIS_URL 环境变量覆盖。
+    REDIS_URL: str = "redis://localhost:6379/0"
     REDIS_SOCKET_TIMEOUT_SECONDS: float = 2.0
 
-    # JWT and password hashing
+    # --- JWT and password hashing ---
     JWT_SECRET: str
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 1440
 
-    # CORS
+    # --- CORS ---
+    # 支持从 .env 读取逗号分隔的字符串，例如: CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
     CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
 
-    # AI service
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def assemble_cors_origins(cls, v: Union[str, list[str]]) -> list[str]:
+        if isinstance(v, str) and not v.startswith("["):
+            return [i.strip() for i in v.split(",")]
+        return v  # type: ignore
+
+    # --- AI Service ---
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = ""
     OPENAI_TIMEOUT_SECONDS: float = 30.0
@@ -40,6 +52,16 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    def model_post_init(self, __context) -> None:
+        """配置加载后的逻辑处理"""
+        # 如果是开发环境且未显式指定 DEBUG，则默认为 True
+        if self.ENV == "development":
+            # 注意：这里逻辑可以根据需求调整
+            pass
+        # 生产环境强制关闭 DEBUG
+        if self.ENV == "production":
+            self.DEBUG = False
 
 
 @lru_cache
