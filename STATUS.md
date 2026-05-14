@@ -23,8 +23,8 @@
 - [x] 第一个健康检查 (Health Check) 接口开发
 - [x] 日志、Trace、统一响应、Redis 工具、ARQ Worker、OpenAI Client 封装完成
 - [x] Alembic 基础迁移生成并执行至 head
-- [ ] Auth/User 跨端业务需求确认（首期简化为学生与管理员两类账号，PRD 草案持续补充：`docs/requirements/01-user-system.prd.md`）
-- [ ] Auth/User 数据模型与 API 契约设计
+- [x] Auth/User 跨端业务需求确认（首期简化为学生与管理员两类账号，PRD 草案持续补充：`docs/requirements/01-user-system.prd.md`）
+- [x] Auth/User 数据模型与 API 契约设计
 - [ ] Auth/User 后端纵切实现与测试
 
 ### 💻 管理后台 (Admin Web - Next.js)
@@ -48,7 +48,7 @@
 
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
-* **[最近更新]**: 后端基础设施阶段已收束，正式进入阶段二：核心业务 API 与数据库表设计。已将系统总览与用户系统 PRD 简化为首期仅支持学生与管理员两类账号；暂不实现家长、老师、班级、学校、任课关系和完整 RBAC。已确认学生不自注册、管理员创建或导入学生、同端允许多设备、学生首次登录强制改密且改密前只允许访问只读接口、首期实现管理员确认密码；管理员账号不分超级管理员与普通管理员；奖励兑换默认自动通过；学生手机号为可选联系方式；系统学生编号全局唯一，真实学号不要求唯一。
+* **[最近更新]**: 完成 Auth/User 业务需求和后端设计闭环。明确了学生登录重置逻辑、首个管理员的脚本（`scripts/init_admin.py`）安全创建策略，以及补充了管理员确认密码修改与重置 API。目前进入后端纵切实现阶段。
 * **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 * **[部署备注]**: 后端 Dockerfile 已改为 uv 构建，不再依赖 `requirements.txt`；本机 Docker Desktop Linux engine 未运行，镜像构建需在 Docker daemon 可用后复测。
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。

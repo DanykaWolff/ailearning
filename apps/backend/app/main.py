@@ -15,6 +15,10 @@ from app.core.config import settings
 from app.modules.system.routers.app import router as system_router
 from app.modules.system.schemas.common import HealthData
 from app.modules.system.service import SystemService
+from app.modules.auth.routers.admin_auth_router import router as admin_auth_router
+from app.modules.auth.routers.mobile_auth_router import router as mobile_auth_router
+from app.modules.user.routers.admin_user_router import router as admin_user_router
+from app.modules.user.routers.mobile_user_router import router as mobile_user_router
 
 
 @asynccontextmanager
@@ -57,6 +61,26 @@ def register_routes(app: FastAPI) -> None:
         system_router,
         prefix=f"{settings.API_V1_PREFIX}/common/system",
         tags=["system"],
+    )
+    app.include_router(
+        admin_auth_router,
+        prefix=f"{settings.API_V1_PREFIX}/admin/auth",
+        tags=["auth"],
+    )
+    app.include_router(
+        admin_user_router,
+        prefix=f"{settings.API_V1_PREFIX}/admin/users",
+        tags=["user"],
+    )
+    app.include_router(
+        mobile_auth_router,
+        prefix=f"{settings.API_V1_PREFIX}/mobile/auth",
+        tags=["auth"],
+    )
+    app.include_router(
+        mobile_user_router,
+        prefix=f"{settings.API_V1_PREFIX}/mobile/users",
+        tags=["user"],
     )
 
 

@@ -97,7 +97,7 @@
 - `username` 全局唯一。
 - `phone` 可空；填写时全局唯一。
 - 学生和管理员共用此表，通过 `account_type` 区分。
-- 首个管理员由初始化脚本或初始化迁移创建。
+- 首个管理员由专门的初始化脚本（如 `scripts/init_admin.py`）创建。作为最佳实践，该脚本在系统首次部署时运行，通过读取环境变量（如 `INIT_ADMIN_USERNAME`, `INIT_ADMIN_PASSWORD`, `INIT_ADMIN_CONFIRM_PASSWORD`）安全注入凭证；若未配置环境变量，则由脚本自动生成强随机密码并仅输出在安全控制台日志中，严禁硬编码。当系统唯一的主管理员遗忘密码时，也可在服务器后台通过执行该运维脚本作为兜底恢复手段。
 
 ### 4.2 `student_profiles`
 
@@ -426,10 +426,12 @@ Refresh token 会话表，支持同端多设备在线。
 - `PATCH /api/v1/admin/users/students/{student_user_id}`：更新学生档案。
 - `POST /api/v1/admin/users/students/{student_user_id}/disable`：禁用学生。
 - `POST /api/v1/admin/users/students/{student_user_id}/enable`：启用学生。
-- `POST /api/v1/admin/users/students/{student_user_id}/reset-password`：重置学生登录密码。
+- `POST /api/v1/admin/users/students/{student_user_id}/reset-password`：重置学生登录密码。重置后，该学生的 `must_change_password` 状态将被重新置为 `true`，下次登录必须强制改密。
 - `POST /api/v1/admin/users/admins`：创建管理员，需要管理员确认密码。
 - `POST /api/v1/admin/users/admins/{admin_user_id}/reset-password`：重置管理员登录密码，需要管理员确认密码。
+- `POST /api/v1/admin/users/admins/{admin_user_id}/reset-confirmation-password`：重置其他管理员的确认密码，需要当前管理员校验自己的确认密码。
 - `POST /api/v1/admin/auth/confirmation-password/verify`：校验管理员确认密码。
+- `POST /api/v1/admin/auth/confirmation-password/change`：管理员修改自己的确认密码。
 - `POST /api/v1/admin/imports/students`：基于已上传的导入文件创建学生导入批次。
 - `GET /api/v1/admin/imports/students/{batch_id}`：导入批次详情。
 - `GET /api/v1/admin/imports/students/{batch_id}/rows`：导入明细列表。
