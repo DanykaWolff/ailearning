@@ -6,7 +6,8 @@
 
 - [x] **阶段零：项目骨架与规范确立 (Monorepo 架构、Taskfile、AI Context)**
 - [x] **阶段一：各端框架初始化与基础设施打通**
-- [ ] **阶段二：核心业务 API 与数据库表设计** 👈 **我们在这里**
+- [x] **阶段二：核心业务 API 与数据库表设计** (完成 Auth/User MVP 与批量导入)
+- [ ] **阶段三：管理后台与移动端 UI 基础实现** 👈 **我们在这里**
 - [ ] **阶段三：管理后台与移动端 UI 基础实现**
 - [ ] **阶段四：全链路跨端联调与功能完善**
 
@@ -25,7 +26,8 @@
 - [x] Alembic 基础迁移生成并执行至 head
 - [x] Auth/User 跨端业务需求确认（首期简化为学生与管理员两类账号，PRD 草案持续补充：`docs/requirements/01-user-system.prd.md`）
 - [x] Auth/User 数据模型与 API 契约设计
-- [ ] Auth/User 后端纵切实现与测试
+- [x] Auth/User 后端纵切实现与测试 (含密码状态流转、高危确认密码等)
+- [x] User 学生账号 Excel 批量导入功能 (基于 openpyxl 同步解析方案)
 
 ### 💻 管理后台 (Admin Web - Next.js)
 - [x] 目录骨架创建

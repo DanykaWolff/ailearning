@@ -1,8 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
-
-from app.modules.user.models import User, StudentProfile, AdminSecuritySetting
+from app.modules.user.models import User, StudentProfile, AdminSecuritySetting, UserImportBatch, UserImportRow
 
 class UserRepository:
     def __init__(self, db: AsyncSession):
@@ -56,3 +55,31 @@ class AdminSecurityRepository:
         self.db.add(setting)
         await self.db.flush()
         return setting
+
+class ImportRepository:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def create_batch(self, batch: UserImportBatch) -> UserImportBatch:
+        self.db.add(batch)
+        await self.db.flush()
+        return batch
+
+    async def update_batch(self, batch: UserImportBatch) -> UserImportBatch:
+        await self.db.commit()
+        await self.db.refresh(batch)
+        return batch
+
+    async def create_rows(self, rows: list[UserImportRow]):
+        self.db.add_all(rows)
+        await self.db.flush()
+
+    async def get_batch_by_id(self, batch_id: int) -> UserImportBatch | None:
+        result = await self.db.execute(select(UserImportBatch).where(UserImportBatch.id == batch_id))
+        return result.scalar_one_or_none()
+
+    async def get_rows_by_batch_id(self, batch_id: int) -> list[UserImportRow]:
+        result = await self.db.execute(
+            select(UserImportRow).where(UserImportRow.batch_id == batch_id).order_by(UserImportRow.row_no)
+        )
+        return list(result.scalars().all())

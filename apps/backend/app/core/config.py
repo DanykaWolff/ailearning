@@ -31,8 +31,8 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 1440
 
     # --- CORS ---
-    # 支持从 .env 读取逗号分隔的字符串，例如: CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-    CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    # 支持逗号分隔的字符串，例如: CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+    CORS_ORIGINS: Union[str, list[str]] = Field(default_factory=lambda: ["http://localhost:3000"])
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
