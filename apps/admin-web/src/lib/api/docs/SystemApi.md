@@ -4,10 +4,10 @@ All URIs are relative to *http://localhost*
 
 |Method | HTTP request | Description|
 |------------- | ------------- | -------------|
-|[**healthCheckApiV1SystemHealthGet**](#healthcheckapiv1systemhealthget) | **GET** /api/v1/system/health | Health Check|
+|[**healthCheckApiV1CommonSystemHealthGet**](#healthcheckapiv1commonsystemhealthget) | **GET** /api/v1/common/system/health | Health Check|
 
-# **healthCheckApiV1SystemHealthGet**
-> ApiResponseHealthData healthCheckApiV1SystemHealthGet()
+# **healthCheckApiV1CommonSystemHealthGet**
+> ApiResponseHealthData healthCheckApiV1CommonSystemHealthGet()
 
 
 ### Example
@@ -21,7 +21,7 @@ import {
 const configuration = new Configuration();
 const apiInstance = new SystemApi(configuration);
 
-const { status, data } = await apiInstance.healthCheckApiV1SystemHealthGet();
+const { status, data } = await apiInstance.healthCheckApiV1CommonSystemHealthGet();
 ```
 
 ### Parameters

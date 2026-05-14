@@ -168,6 +168,10 @@ async def get_user(
 ### 3.4 接口世界 (`schemas/` & `routers/`)
 - **Schemas**：定义 API 的输入输出契约。
 - **Routers**：仅负责接收请求、参数初筛、调用 Service、并返回 Schema。
+  - **端隔离规则**：路由注册必须包含物理前缀以区分目标端：
+    - 管理后台：`/api/v1/admin/...`
+    - 移动端：`/api/v1/mobile/...`
+    - 双端公共：`/api/v1/common/...`
 - **禁止**：在 Router 中写任何 SQL 或复杂的业务判断。
 
 ### 3.5 依赖注入层 (`core/dependencies.py`)

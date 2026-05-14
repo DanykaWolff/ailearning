@@ -180,7 +180,7 @@ task gen-dart-module -- {mod}         # 按模块生成 Dart，如: -- ai
 3. 运行 `task migrate-create -- "描述"` 生成迁移
 4. 在 `modules/{模块}/schemas/` 定义 Schema（Pydantic v2，必须指定 `response_model`）
 5. 在 `modules/{模块}/service.py` 实现业务逻辑
-6. 在 `modules/{模块}/routers/` 创建路由（**必须声明 `tags=["模块名"]`**）
-7. 在 `main.py` 中注册路由（`tags` 使用英文小写）
-8. 运行 `task export-openapi` 同步契约
+6. 在 `modules/{模块}/routers/` 创建路由（**必须带有端隔离前缀：`/admin/`、`/mobile/` 或 `/common/`**，并声明 `tags=["模块名"]`）
+7. 在 `main.py` 中注册路由
+8. 运行 `task export-openapi` 分别同步 Web 与 Mobile 的契约
 9. 运行 `task gen-types-module -- {模块}` 和 `task gen-dart-module -- {模块}` 更新客户端

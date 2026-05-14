@@ -1,18 +1,17 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "EduPlay API",
-    "description": "AI 趣学系统后端服务",
+    "title": "EduPlay Mobile API",
     "version": "0.1.0"
   },
   "paths": {
-    "/api/v1/system/health": {
+    "/api/v1/common/system/health": {
       "get": {
         "tags": [
           "system"
         ],
         "summary": "Health Check",
-        "operationId": "health_check_api_v1_system_health_get",
+        "operationId": "health_check_api_v1_common_system_health_get",
         "responses": {
           "200": {
             "description": "Successful Response",

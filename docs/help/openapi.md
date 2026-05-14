@@ -26,7 +26,9 @@
 所有的接口代码生成任务都已统一集成在根目录的 `Taskfile.yml` 中。
 
 ### 2.1 导出契约 JSON
-在后端代码中新增或修改接口后，不需要启动 Web 服务器，直接在根目录执行以下命令，即可从后端的代码中静态解析并更新 `contracts/openapi.json`：
+在后端代码中新增或修改接口后，不需要启动 Web 服务器，直接在根目录执行以下命令。脚本会根据路由前缀（`/admin` 或 `/mobile`）静态扫描并分别生成两份契约：
+- `contracts/openapi-admin.json`
+- `contracts/openapi-mobile.json`
 ```bash
 task export-openapi
 ```
@@ -50,7 +52,7 @@ task gen-dart-module -- user
 
 | 平台 | 生成路径 | 备注 |
 |------|---------|------|
-| Admin Web | `apps/admin-web/src/lib/api/` | 基于 typescript-axios 生成 |
-| Mobile | `apps/mobile/lib/core/network/generated/` | 基于 dart-dio 和 json_serializable 生成 |
+| Admin Web | `apps/admin-web/src/lib/api/` | 基于 typescript-axios 生成，仅包含后台接口 |
+| Mobile | `apps/mobile/packages/eduplay_api/` | 基于 dart-dio 生成，作为独立本地子包引用 |
 
 > ⚠️ **警告**：永远不要手动修改生成目录下的任何代码。如果需要修改逻辑，请修改后端的接口定义，然后重新运行生成命令。

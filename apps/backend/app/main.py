@@ -55,7 +55,7 @@ def create_app() -> FastAPI:
 def register_routes(app: FastAPI) -> None:
     app.include_router(
         system_router,
-        prefix=f"{settings.API_V1_PREFIX}/system",
+        prefix=f"{settings.API_V1_PREFIX}/common/system",
         tags=["system"],
     )
 
