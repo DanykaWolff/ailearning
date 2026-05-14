@@ -57,6 +57,8 @@ task export-openapi && task gen-types && task gen-dart
 
 - [项目开发进度 (STATUS)](STATUS.md)
 - [系统架构](docs/architecture.md)
+- [数据库迁移 (Alembic) 指南](docs/help/database_migration.md)
+- [OpenAPI 客户端代码生成指南](docs/help/openapi.md)
 - [业务术语表](docs/glossary.md)
 - [架构决策记录](docs/adr/)
 - [AI 开发上下文](CLAUDE.md)
