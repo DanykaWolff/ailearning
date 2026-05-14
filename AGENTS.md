@@ -23,7 +23,7 @@ AI 趣学系统 Monorepo，包含三个子应用：
 
 ## Monorepo 规则
 
-- 每个应用在 `apps/` 下独立，有自己的 `AGENTS.md` 和 `docs/`
+- 每个应用在 `apps/` 下独立，有自己的 `CLAUDE.md` 和 `docs/`
 - **进度追踪**：任何新开发任务开始前必须读取根目录 `STATUS.md`，完成里程碑后主动更新进度。
 - `contracts/` 下的 `openapi-*.json` 契约文件由 **backend 自动生成**，不要手写
 - 只影响单端的文档 → `apps/xxx/docs/`
@@ -40,7 +40,7 @@ AI 趣学系统 Monorepo，包含三个子应用：
 
 ```
 backend FastAPI (按 /admin 和 /mobile 路由前缀分类)
-  → task export-openapi 分别导出 → contracts/openapi-admin.json & openapi-mobile.json
+  → task export-openapi 分别导出 → contracts/openapi-admin.json & contracts/openapi-mobile.json
   → task gen-types → admin-web/src/lib/api
   → task gen-dart  → mobile/packages/eduplay_api (作为本地子包)
 ```
@@ -59,6 +59,6 @@ backend FastAPI (按 /admin 和 /mobile 路由前缀分类)
 
 ## 各端详细上下文
 
-- Mobile → `apps/mobile/AGENTS.md`
-- Admin Web → `apps/admin-web/AGENTS.md`
-- Backend → `apps/backend/AGENTS.md`
+- Mobile → `apps/mobile/CLAUDE.md`
+- Admin Web → `apps/admin-web/CLAUDE.md`
+- Backend → `apps/backend/CLAUDE.md`

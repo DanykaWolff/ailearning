@@ -37,7 +37,7 @@
 ### 🔗 契约与构建 (Contracts & Infra)
 - [x] 统一跨平台命令入口 (`Taskfile.yml`) 搭建
 - [x] IDE 多根工作区 (`eduplay.code-workspace`) 配置
-- [x] 首次生成并导出 `openapi.json` 契约
+- [x] 首次生成并导出双端契约：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`
 - [ ] 首次跨端生成前端和移动端代码模型 (`task gen-types`, `task gen-dart`)
 
 ---
@@ -45,6 +45,6 @@
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
 * **[最近更新]**: 后端已按 `apps/backend/docs/architecture.md` 从早期扁平骨架破坏性重构为轻量模块化单体架构；日志、配置、数据库、Redis 工具、后台任务、OpenAI Client、契约生成与基础测试已形成闭环。
-* **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi.json`。
+* **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 * **[部署备注]**: 后端 Dockerfile 已改为 uv 构建，不再依赖 `requirements.txt`；本机 Docker Desktop Linux engine 未运行，镜像构建需在 Docker daemon 可用后复测。
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。

@@ -3,13 +3,13 @@
 ## 项目定位
 
 AI 趣学系统后端服务，提供 RESTful API，由 Flutter 移动端和 Next.js 管理后台共同调用。
-**本项目是 `contracts/openapi.json` 的来源**，接口定义以本项目的 Pydantic Schema 为准。
+**本项目是双端 OpenAPI 契约的来源**，接口定义以本项目的 Pydantic Schema 为准。
 
 ## 整体架构参考
 
 - **详细架构设计**：`docs/architecture.md`（必读）
 - Monorepo 根目录：`../../`
-- 接口契约输出：`../../contracts/openapi.json`（由本项目自动生成）
+- 接口契约输出：`../../contracts/openapi-admin.json` 与 `../../contracts/openapi-mobile.json`（由本项目自动生成）
 - 全局架构：`../../docs/architecture.md`
 - 业务术语：`../../docs/glossary.md`
 
@@ -134,7 +134,12 @@ FastAPI 自动生成文档：
 - Swagger：http://localhost:8000/docs
 - OpenAPI JSON：http://localhost:8000/openapi.json
 
-运行 `task export-openapi` 将接口同步到 `../../contracts/openapi.json`
+运行 `task export-openapi` 将接口分别同步到 `../../contracts/openapi-admin.json` 与 `../../contracts/openapi-mobile.json`。
+
+导出规则：
+- `/api/v1/admin/...` 进入管理后台契约
+- `/api/v1/mobile/...` 进入移动端契约
+- `/api/v1/common/...` 同时进入两份契约
 
 Redis 基础设施已预置，开发测试地址为 `redis://172.18.0.240:6379/44`；当前业务功能不应假设 Redis 必须在线，除非对应功能明确需要缓存或后台任务。
 

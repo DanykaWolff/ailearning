@@ -243,7 +243,7 @@ app.include_router(pet_app_router,      prefix="/api/v1/pets",     tags=["pet"])
 1. 各模块在 `routers/` 中定义路由，用 `tags=["模块名"]` 标记（英文小写）
 2. `main.py` 通过 `include_router()` 聚合所有模块路由
 3. FastAPI 自动扫描所有路由和 Schema，生成 `/openapi.json`
-4. 运行 `task export-openapi` 导出到 `contracts/openapi.json`
+4. 运行 `task export-openapi` 导出双端契约：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`
 5. 全量生成：`task gen-all`（TypeScript + Dart 同时生成）
 6. 按模块生成：`task gen-types-module -- auth` / `task gen-dart-module -- auth`
 

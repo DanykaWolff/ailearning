@@ -39,7 +39,7 @@ task migrate-down
 5. 在 app/modules/{模块}/service.py 实现业务逻辑
 6. 在 app/modules/{模块}/routers/ 创建路由，通过依赖注入调用 service
 7. 在 app/main.py 中注册路由
-8. 运行 task export-openapi 同步接口契约到 contracts/openapi.json
+8. 运行 task export-openapi 同步接口契约到 contracts/openapi-admin.json 与 contracts/openapi-mobile.json
 ```
 
 ## 核心目录说明
@@ -96,7 +96,7 @@ task migrate-down
 ## 当前基础设施状态
 
 - Redis 当前业务暂不强依赖，但 `core/redis.py` 和 `workers/` 已预置，开发测试地址为 `redis://172.18.0.240:6379/44`。
-- OpenAPI 契约通过 `task export-openapi` 直接从 FastAPI app 导出到 `contracts/openapi.json`。
+- OpenAPI 契约通过 `task export-openapi` 直接从 FastAPI app 导出为双端契约：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 - Docker 构建基于 `uv`、`pyproject.toml` 和 `uv.lock`，不再使用 `requirements.txt`。
 
 ## 环境变量

@@ -81,7 +81,7 @@ task -l
 - **`task migrate-create -- "你的描述"`**: 自动生成新的 Alembic 迁移脚本。注意双横杠 `--` 是用于将参数传递给任务的格式。
 
 ### 🔄 契约与代码生成
-- **`task export-openapi`**: 从运行中的后端提取 `openapi.json` 契约文档。
+- **`task export-openapi`**: 从后端应用导出双端契约文档：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 - **`task gen-types`**: 根据 OpenAPI 文档，为前端生成强类型的 TypeScript API 文件。
 - **`task gen-dart`**: 根据 OpenAPI 文档，为移动端生成强类型的 Dart 数据模型。
 

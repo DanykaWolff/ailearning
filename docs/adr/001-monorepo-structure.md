@@ -14,7 +14,7 @@
 ## 原因
 
 1. **AI 工具上下文**：AI 可在需要时看到全局，生成更一致的代码
-2. **契约共享**：`contracts/openapi.json` 在一处，前后端同步
+2. **契约共享**：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json` 在一处，前后端同步
 3. **1人维护友好**：无需切换仓库，统一文档和脚本
 4. **文档集中**：全局架构决策在根 `docs/`，各端文档在 `apps/xxx/docs/`
 

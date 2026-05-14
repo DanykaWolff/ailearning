@@ -19,9 +19,9 @@
 ## 接口契约
 
 - 后端使用 Pydantic v2 定义 Schema
-- FastAPI 自动生成 OpenAPI 文档（`/openapi.json`）
-- 通过 `task export-openapi` 同步到 `contracts/openapi.json`
-- 前端通过代码生成获得类型安全的接口定义
+- FastAPI 自动生成完整 OpenAPI 文档（`/openapi.json`）
+- 通过 `task export-openapi` 按路由前缀导出双端契约：`contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`
+- `/api/v1/common/...` 会同时进入两份契约，前端通过代码生成获得类型安全的接口定义
 
 ## 部署架构
 
