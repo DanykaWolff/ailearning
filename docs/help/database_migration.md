@@ -56,13 +56,20 @@ __table_args__ = (
 )
 ```
 
-### 2.4 增加外键关联
-定义 `ForeignKey` 并在 Pydantic/SQLAlchemy 中建立关系：
+### 2.4 表关联字段设计
+
+本项目业务表之间不建立数据库物理外键。不要在 SQLAlchemy 模型中使用 `ForeignKey`，也不要依赖数据库级级联删除。
+
+关联字段使用普通列和普通索引表达，例如：
 ```python
-owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
-# 建议同时建立 relationship 方便业务调用
-owner = relationship("User", back_populates="pets")
+owner_id = Column(BigInteger, nullable=False, index=True, comment="所属用户ID，无外键")
 ```
+
+要求：
+- Service 层在写入前显式校验关联记录存在且状态允许。
+- 跨表写入必须在同一个事务中完成。
+- 删除优先使用软删除或状态变更。
+- 定期数据巡检用于发现孤儿记录。
 
 ### 2.5 删除字段或删除表
 - **删除字段**：直接在 `models.py` 中删除或注释掉对应的 `Column` 行。

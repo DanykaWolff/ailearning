@@ -13,7 +13,7 @@
 | 端 | 职责 |
 |----|------|
 | Mobile (Flutter) | 学生端：学习、游戏、进度查看 |
-| Admin Web (Next.js) | 教师端：内容管理、教学分析 |
+| Admin Web (Next.js) | 管理后台：账号、内容、任务、奖励与数据管理 |
 | Backend (FastAPI) | 统一 API、业务逻辑、数据持久化 |
 
 ## 接口契约
