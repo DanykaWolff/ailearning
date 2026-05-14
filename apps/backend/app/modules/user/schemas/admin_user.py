@@ -1,47 +1,56 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 class AdminMeResponse(BaseModel):
+    """管理员自身的个人信息响应"""
     model_config = ConfigDict(from_attributes=True)
-    id: int
-    username: str
-    nickname: str | None = None
-    avatar_url: str | None = None
+    id: int = Field(..., description="管理员ID")
+    username: str = Field(..., description="管理员登录名")
+    nickname: str | None = Field(None, description="管理员显示昵称")
+    avatar_url: str | None = Field(None, description="管理员头像直链")
 
 class AdminUpdateRequest(BaseModel):
-    nickname: str | None = None
-    avatar_file_id: int | None = None
+    """管理员修改自身资料请求"""
+    nickname: str | None = Field(None, description="要更新的昵称")
+    avatar_file_id: int | None = Field(None, description="上传的新头像文件ID")
 
 class StudentProfileCreate(BaseModel):
-    real_name: str
-    nickname: str | None = None
-    real_student_no: str | None = None
-    grade: str
-    learning_stage: str | None = None
-    school_text: str | None = None
-    class_text: str | None = None
+    """创建/更新学生档案时所携带的数据"""
+    real_name: str = Field(..., description="学生真实姓名")
+    nickname: str | None = Field(None, description="学生系统内显示的昵称")
+    real_student_no: str | None = Field(None, description="学校内部实际学号")
+    grade: str = Field(..., description="当前所处年级(如: Grade_3)")
+    learning_stage: str | None = Field(None, description="学习阶段归属标识")
+    school_text: str | None = Field(None, description="所属学校名称")
+    class_text: str | None = Field(None, description="所属班级名称")
 
 class StudentCreateRequest(BaseModel):
-    username: str
-    password: str | None = None
-    phone: str | None = None
-    profile: StudentProfileCreate
+    """管理员手动创建单个学生账号请求"""
+    username: str = Field(..., description="分配给学生的系统登录名")
+    password: str | None = Field(None, description="手动指定的初始密码(为空则由系统自动生成123456)")
+    phone: str | None = Field(None, description="绑定的家长/学生手机号")
+    profile: StudentProfileCreate = Field(..., description="学生的档案信息(姓名/年级等)")
 
 class StudentUpdateRequest(BaseModel):
-    phone: str | None = None
-    profile: StudentProfileCreate | None = None
+    """管理员更新已有学生资料请求"""
+    phone: str | None = Field(None, description="更新后的手机号")
+    profile: StudentProfileCreate | None = Field(None, description="更新后的档案信息")
 
 class AdminCreateRequest(BaseModel):
-    username: str
-    phone: str | None = None
-    confirmation_password: str 
+    """管理员创建新管理员请求(高危操作)"""
+    username: str = Field(..., description="新管理员的登录名")
+    phone: str | None = Field(None, description="新管理员的手机号")
+    confirmation_password: str = Field(..., description="当前操作者(老管理员)的确认密码")
 
 class ResetStudentPasswordRequest(BaseModel):
-    new_password: str | None = None 
+    """管理员重置学生密码请求"""
+    new_password: str | None = Field(None, description="要强制重置为的新密码(为空则生成默认或随机)")
 
 class ResetAdminPasswordRequest(BaseModel):
-    new_password: str | None = None
-    confirmation_password: str 
+    """管理员重置其他管理员密码请求"""
+    new_password: str | None = Field(None, description="要强制重置为的新密码")
+    confirmation_password: str = Field(..., description="当前操作者(老管理员)的确认密码")
     
 class ResetAdminConfirmationPasswordRequest(BaseModel):
-    new_password: str | None = None
-    confirmation_password: str 
+    """管理员重置其他管理员的确认密码请求"""
+    new_password: str | None = Field(None, description="新确认密码")
+    confirmation_password: str = Field(..., description="当前操作者(老管理员)的确认密码")

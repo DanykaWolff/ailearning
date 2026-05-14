@@ -128,6 +128,14 @@ app/
 - 数据库字符集必须 **utf8mb4**
 - 通过 Alembic 管理迁移（`task migrate-create`, `task migrate`）
 
+### 代码注释规范（Data Dictionary & API Contract）
+为了保证代码的自描述性、数据库的可维护性以及双端接口契约的清晰性，必须严格遵守以下注释要求：
+1. **枚举与常量**：枚举类及常量必须补充注释说明其业务含义。
+2. **类与方法**：核心 Service 类和复杂的类上方必须写清楚该类的主要职责（Docstrings）。
+3. **ORM Models**：所有 SQLAlchemy 表模型的字段必须通过 `mapped_column(..., comment="...")` 写入数据库级注释，作为数据字典。
+4. **Pydantic Schemas**：所有暴露给客户端的 DTO 字段必须通过 `Field(..., description="...")` 编写接口注释，作为 OpenAPI 契约说明。
+5. **复杂业务逻辑**：在 Service 层中，涉及到权限阻断、状态流转、核心算法的代码段，必须用内部注释（单行 `#` 或多行）解释“**为什么这么做**”，而不是“做了什么”。
+
 ## 接口规范
 
 FastAPI 自动生成文档：
