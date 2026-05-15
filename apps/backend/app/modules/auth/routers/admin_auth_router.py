@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, status, Request
 from pydantic import BaseModel, Field
-from app.core.dependencies import DbSession, RedisClient, CurrentAdmin
+from app.core.dependencies import DbSession, RedisClient, get_current_active_admin, get_current_token_payload
 from app.core.responses import ApiResponse, success_response
 from app.modules.auth.schemas.auth import LoginRequest, TokenResponse, VerifyConfirmationPasswordRequest, ChangeConfirmationPasswordRequest
 from app.modules.auth.service import AuthService
+from app.modules.user.models import User
 
 router = APIRouter()
 
@@ -30,14 +31,11 @@ async def admin_login(
 async def verify_confirmation_password(
     req: VerifyConfirmationPasswordRequest,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: AuthService = Depends(get_auth_service)
 ):
     """
     校验确认密码
-    
-    管理员在执行高危操作（如创建其他管理员、审核通过奖励等）前，
-    需要先通过此接口校验确认密码是否正确。
     """
     await service.verify_admin_confirmation_password(current_admin.id, req.confirmation_password, ip_address=request.client.host if request.client else None, user_agent=request.headers.get("user-agent"))
     return success_response()
@@ -46,7 +44,7 @@ async def verify_confirmation_password(
 async def change_confirmation_password(
     req: ChangeConfirmationPasswordRequest,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: AuthService = Depends(get_auth_service)
 ):
     """
@@ -70,10 +68,12 @@ async def refresh_token(
 @router.post("/logout", response_model=ApiResponse[None])
 async def logout(
     req: RefreshRequest,
+    current_admin: User = Depends(get_current_active_admin),
+    payload: dict = Depends(get_current_token_payload),
     service: AuthService = Depends(get_auth_service)
 ):
     """
     退出登录
     """
-    await service.logout(req.refresh_token, client_type="admin")
+    await service.logout(req.refresh_token, client_type="admin", user_id=current_admin.id, token_payload=payload)
     return success_response()

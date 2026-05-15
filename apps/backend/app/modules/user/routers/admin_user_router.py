@@ -1,15 +1,16 @@
 from fastapi import APIRouter, Depends, status, Request, Query
-from app.core.dependencies import DbSession, RedisClient, CurrentAdmin
+from app.core.dependencies import DbSession, RedisClient, get_current_active_admin
 from app.core.responses import ApiResponse, success_response
 from app.modules.user.schemas.admin_user import (
     StudentCreateRequest, AdminCreateRequest, StudentUpdateRequest,
     ResetStudentPasswordRequest, ResetAdminPasswordRequest,
     ResetAdminConfirmationPasswordRequest, AdminMeResponse,
     AdminUpdateRequest, StudentListResponse, StudentDetailResponse,
-    UserCreateResponse
+    UserCreateResponse, AdminCreateResponse
 )
 from app.modules.user.service import UserService
 from app.modules.auth.service import AuthService
+from app.modules.user.models import User
 
 router = APIRouter()
 
@@ -22,7 +23,7 @@ def get_auth_service(db: DbSession, redis: RedisClient) -> AuthService:
 @router.post("/students", response_model=ApiResponse[UserCreateResponse])
 async def create_student(
     req: StudentCreateRequest,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """
@@ -35,7 +36,7 @@ async def create_student(
 async def get_students(
     skip: int = Query(0, ge=0),
     limit: int = Query(10, ge=1, le=100),
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """查询学生列表"""
@@ -45,7 +46,7 @@ async def get_students(
 @router.get("/students/{student_user_id}", response_model=ApiResponse[StudentDetailResponse])
 async def get_student(
     student_user_id: int,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """获取学生详情"""
@@ -57,7 +58,7 @@ async def update_student(
     student_user_id: int,
     req: StudentUpdateRequest,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """修改学生资料"""
@@ -68,7 +69,7 @@ async def update_student(
 async def disable_student(
     student_user_id: int,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """禁用学生"""
@@ -79,7 +80,7 @@ async def disable_student(
 async def enable_student(
     student_user_id: int,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """启用学生"""
@@ -91,17 +92,17 @@ async def reset_student_password(
     student_user_id: int,
     req: ResetStudentPasswordRequest,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """重置学生密码"""
     await service.reset_student_password(student_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
     return success_response()
 
-@router.post("/admins", response_model=ApiResponse[UserCreateResponse])
+@router.post("/admins", response_model=ApiResponse[AdminCreateResponse])
 async def create_admin(
     req: AdminCreateRequest,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     user_service: UserService = Depends(get_user_service),
     auth_service: AuthService = Depends(get_auth_service)
 ):
@@ -109,12 +110,17 @@ async def create_admin(
     创建其他管理员
     """
     await auth_service.verify_admin_confirmation_password(current_admin.id, req.confirmation_password)
-    user = await user_service.create_admin(req, current_admin.id)
-    return success_response(UserCreateResponse(id=user.id, username=user.username))
+    user, raw_pwd, raw_confirm_pwd = await user_service.create_admin(req, current_admin.id)
+    return success_response(AdminCreateResponse(
+        id=user.id, 
+        username=user.username, 
+        password=raw_pwd, 
+        confirmation_password=raw_confirm_pwd
+    ))
 
 @router.get("/me", response_model=ApiResponse[AdminMeResponse])
 async def get_admin_me(
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """获取当前管理员资料"""
@@ -124,7 +130,7 @@ async def get_admin_me(
 @router.patch("/me", response_model=ApiResponse[AdminMeResponse])
 async def update_admin_me(
     req: AdminUpdateRequest,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """修改当前管理员资料"""
@@ -136,7 +142,7 @@ async def reset_admin_password(
     admin_user_id: int,
     req: ResetAdminPasswordRequest,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """重置管理员登录密码"""
@@ -148,7 +154,7 @@ async def reset_admin_confirmation_password(
     admin_user_id: int,
     req: ResetAdminConfirmationPasswordRequest,
     request: Request,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserService = Depends(get_user_service)
 ):
     """重置管理员确认密码"""

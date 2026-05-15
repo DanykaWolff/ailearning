@@ -506,3 +506,52 @@ Refresh token 会话表，支持同端多设备在线。
 - 非图片文件不能用于头像。
 - 学生导入必须引用已上传的 `student_import` 文件。
 - 非 Excel 文件不能创建学生导入批次。
+## 9. Token 认证与安全策略
+
+### 9.1 JWT 结构
+
+系统采用双 Token 机制（Access Token + Refresh Token）：
+
+- **Access Token**：
+  - 类型：无状态 JWT。
+  - Payload：包含 `sub` (user_id), `jti` (唯一标识), `exp` (过期时间), `type` (端类型)。
+  - 存储：前端内存或加密存储。
+- **Refresh Token**：
+  - 类型：随机安全字符串（32位 tokensafe）。
+  - 存储：数据库 `refresh_tokens` 表，存储哈希值。
+  - 作用：用于在 Access Token 过期后静默获取新 Token。
+
+### 9.2 差异化过期策略
+
+根据端侧安全等级和用户体验需求，设置不同的过期时间：
+
+| 端侧类型 | Access Token 有效期 | Refresh Token 有效期 | 说明 |
+| :--- | :--- | :--- | :--- |
+| **Admin (Web)** | 2 小时 | 7 天 | 高权限，需较频繁刷新 |
+| **Mobile (Flutter)** | 30 天 | 60 天 | 追求用户体验，减少登录频率 |
+
+### 9.3 Token 轮换与回收 (Rotation & Revocation)
+
+1.  **Refresh Token 轮换**：
+    - 每次调用 `/refresh` 接口时，旧的 Refresh Token 立即在数据库中标记为 `revoked_at`。
+    - 接口返回一对全新的 Access Token 和 Refresh Token。
+2.  **Access Token 黑名单**：
+    - 在以下情况，Access Token 会被加入内存黑名单（`token_blacklist`）：
+      - 用户显式调用 `/logout`。
+      - 用户成功执行 `/refresh` 操作（可选严苛模式）。
+    - 黑名单记录在内存中，过期时间与 Token 本身 `exp` 一致，过期后自动释放。
+
+### 9.4 开发环境助手 (Debug Bypass)
+
+为了提升开发效率，在开发环境下提供鉴权绕过机制：
+
+- **配置项**：`DEBUG_SKIP_AUTH = true` 且 `ENV = development`。
+- **行为**：
+  - `get_current_user` 依赖项将跳过 JWT 签名和过期校验。
+  - 系统默认以数据库中 ID=1 的用户身份（主管理员）作为当前操作者。
+  - `/me` 接口将返回调试用户的固定 Payload。
+
+### 9.5 公开接口定义规则
+
+- **不带鉴权的接口**：路由函数参数中不包含 `Depends(get_current_user)` 或其派生依赖。
+- **强制鉴权的接口**：必须包含 `CurrentAdmin` 或 `CurrentStudent` 依赖，否则 FastAPI 将自动返回 `401 Unauthorized`。

@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, status, Request
 from pydantic import BaseModel, Field
-from app.core.dependencies import DbSession, RedisClient, CurrentStudent
+from app.core.dependencies import DbSession, RedisClient, get_current_active_student, get_current_token_payload
 from app.core.responses import ApiResponse, success_response
 from app.modules.auth.schemas.auth import LoginRequest, TokenResponse, ChangePasswordRequest, ChangeInitialPasswordRequest
 from app.modules.auth.service import AuthService
+from app.modules.user.models import User
 
 router = APIRouter()
 
@@ -30,14 +31,11 @@ async def student_login(
 async def change_initial_password(
     req: ChangeInitialPasswordRequest,
     request: Request,
-    current_student = Depends(CurrentStudent),
+    current_student: User = Depends(get_current_active_student),
     service: AuthService = Depends(get_auth_service)
 ):
     """
     首次强制修改密码
-    
-    当 must_change_password 为 true 时，学生必须调用此接口修改密码。
-    修改成功后，系统的写操作拦截将会解除。
     """
     await service.change_initial_password(current_student.id, req, ip_address=request.client.host if request.client else None, user_agent=request.headers.get("user-agent"))
     return success_response()
@@ -46,7 +44,7 @@ async def change_initial_password(
 async def change_password(
     req: ChangePasswordRequest,
     request: Request,
-    current_student = Depends(CurrentStudent),
+    current_student: User = Depends(get_current_active_student),
     service: AuthService = Depends(get_auth_service)
 ):
     """
@@ -70,10 +68,12 @@ async def refresh_token(
 @router.post("/logout", response_model=ApiResponse[None])
 async def logout(
     req: RefreshRequest,
+    current_student: User = Depends(get_current_active_student),
+    payload: dict = Depends(get_current_token_payload),
     service: AuthService = Depends(get_auth_service)
 ):
     """
     退出登录
     """
-    await service.logout(req.refresh_token, client_type="mobile")
+    await service.logout(req.refresh_token, client_type="mobile", user_id=current_student.id, token_payload=payload)
     return success_response()

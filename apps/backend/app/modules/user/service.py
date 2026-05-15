@@ -1,4 +1,5 @@
 import uuid
+import secrets
 from typing import Optional
 from redis.asyncio import Redis
 from fastapi import HTTPException, status
@@ -36,6 +37,13 @@ class UserService:
         if existing:
             raise BusinessException(message="Username already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
         
+        # 校验手机号冲突并归一化
+        phone = req.phone.strip() if req.phone and req.phone.strip() else None
+        if phone:
+            existing_phone = await self.user_repo.get_user_by_phone(phone)
+            if existing_phone:
+                raise BusinessException(message="Phone number already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
+
         # 对于 MVP，若管理员未指定则赋予基础弱密码 123456
         # 该安全隐患会被后置的 `must_change_password=True` 强制拦截策略所弥补
         raw_password = req.password or "123456" 
@@ -43,7 +51,7 @@ class UserService:
         user = User(
             account_type="student",
             username=req.username,
-            phone=req.phone,
+            phone=phone,
             password_hash=hash_password(raw_password),
             status="active",
             # 创建时必须标记为 True，强制其初次登录必须改密，这是 K12 场景下的风控底线
@@ -66,21 +74,30 @@ class UserService:
             status="active"
         )
         await self.profile_repo.create_profile(profile)
+        await self.db.commit()
         return user
 
-    async def create_admin(self, req: AdminCreateRequest, creator_id: int) -> User:
+    async def create_admin(self, req: AdminCreateRequest, creator_id: int) -> tuple[User, str, str]:
         """创建子级系统管理员账号。"""
         existing = await self.user_repo.get_user_by_username(req.username)
         if existing:
             raise BusinessException(message="Username already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
+        
+        # 校验手机号冲突并归一化
+        phone = req.phone.strip() if req.phone and req.phone.strip() else None
+        if phone:
+            existing_phone = await self.user_repo.get_user_by_phone(phone)
+            if existing_phone:
+                raise BusinessException(message="Phone number already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
             
-        # Admin 不需要走 must_change_password 拦截逻辑
-        raw_password = "admin_initial" 
+        # 如果未指定 (None 或 "")，生成随机 8 位安全密码
+        raw_password = req.password if req.password and req.password.strip() else secrets.token_urlsafe(8)
+        raw_confirm_pwd = req.init_confirmation_password if req.init_confirmation_password and req.init_confirmation_password.strip() else secrets.token_urlsafe(8)
         
         user = User(
             account_type="admin",
             username=req.username,
-            phone=req.phone,
+            phone=phone,
             password_hash=hash_password(raw_password),
             status="active",
             must_change_password=False,
@@ -88,13 +105,14 @@ class UserService:
         )
         user = await self.user_repo.create_user(user)
         
-        # 所有的管理员创建时，必须自动开通高危确认密码（默认弱口令，需后续提醒其更改）
+        # 所有的管理员创建时，必须自动开通高危确认密码
         admin_sec = AdminSecuritySetting(
             user_id=user.id,
-            confirmation_password_hash=hash_password("admin_confirm")
+            confirmation_password_hash=hash_password(raw_confirm_pwd)
         )
         await self.admin_sec_repo.create(admin_sec)
-        return user
+        await self.db.commit()
+        return user, raw_password, raw_confirm_pwd
         
     async def get_student_me(self, user_id: int) -> MobileUserMeResponse:
         """组装供移动端展示的当前学生全局信息。"""
@@ -125,6 +143,7 @@ class UserService:
         if req.avatar_file_id is not None:
             user.avatar_file_id = req.avatar_file_id
         await self.user_repo.update_user(user)
+        await self.db.commit()
         return await self.get_student_me(user_id)
 
     # ------------------ Admin Student CRUD ------------------
@@ -186,6 +205,7 @@ class UserService:
             await self.profile_repo.update_profile(profile)
             
         self._log_audit(operator_id, "update_student", user_id, ip, ua)
+        await self.db.commit()
         return await self.get_student(user_id)
 
     async def set_student_status(self, user_id: int, status: str, operator_id: int, ip: str | None = None, ua: str | None = None):
@@ -195,6 +215,7 @@ class UserService:
         user.status = status
         await self.user_repo.update_user(user)
         self._log_audit(operator_id, f"set_student_status_{status}", user_id, ip, ua)
+        await self.db.commit()
 
     async def reset_student_password(self, user_id: int, req: ResetStudentPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
         user = await self.user_repo.get_user_by_id(user_id)
@@ -206,6 +227,7 @@ class UserService:
         user.must_change_password = True
         await self.user_repo.update_user(user)
         self._log_audit(operator_id, "reset_student_password", user_id, ip, ua)
+        await self.db.commit()
 
     # ------------------ Admin User CRUD ------------------
     async def get_admin_me(self, user_id: int) -> AdminMeResponse:
@@ -223,6 +245,7 @@ class UserService:
         if req.avatar_file_id is not None:
             user.avatar_file_id = req.avatar_file_id
         await self.user_repo.update_user(user)
+        await self.db.commit()
         return AdminMeResponse.model_validate(user)
 
     async def reset_admin_password(self, user_id: int, req: ResetAdminPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
@@ -234,6 +257,7 @@ class UserService:
         user.password_hash = hash_password(new_pwd)
         await self.user_repo.update_user(user)
         self._log_audit(operator_id, "reset_admin_password", user_id, ip, ua)
+        await self.db.commit()
 
     async def reset_admin_confirmation_password(self, user_id: int, req: ResetAdminConfirmationPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
         await self._verify_operator_confirm_pwd(operator_id, req.confirmation_password, ip, ua)
@@ -244,6 +268,7 @@ class UserService:
         admin_sec.confirmation_password_hash = hash_password(new_pwd)
         await self.admin_sec_repo.create(admin_sec)
         self._log_audit(operator_id, "reset_admin_confirmation_password", user_id, ip, ua)
+        await self.db.commit()
 
     # ------------------ Helpers ------------------
     async def _verify_operator_confirm_pwd(self, operator_id: int, password: str, ip: str | None, ua: str | None):

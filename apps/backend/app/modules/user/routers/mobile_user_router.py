@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends
-from app.core.dependencies import DbSession, RedisClient, CurrentStudent
+from app.core.dependencies import DbSession, RedisClient, get_current_active_student
 from app.core.responses import ApiResponse, success_response
 from app.modules.user.schemas.mobile_user import MobileUserMeResponse, MobileUserUpdateRequest
 from app.modules.user.service import UserService
+from app.modules.user.models import User
 
 router = APIRouter()
 
@@ -11,7 +12,7 @@ def get_user_service(db: DbSession, redis: RedisClient) -> UserService:
 
 @router.get("/me", response_model=ApiResponse[MobileUserMeResponse])
 async def get_my_profile(
-    current_student = Depends(CurrentStudent),
+    current_student: User = Depends(get_current_active_student),
     service: UserService = Depends(get_user_service)
 ):
     """
@@ -23,7 +24,7 @@ async def get_my_profile(
 @router.patch("/me", response_model=ApiResponse[MobileUserMeResponse])
 async def update_my_profile(
     req: MobileUserUpdateRequest,
-    current_student = Depends(CurrentStudent),
+    current_student: User = Depends(get_current_active_student),
     service: UserService = Depends(get_user_service)
 ):
     """修改当前学生资料"""

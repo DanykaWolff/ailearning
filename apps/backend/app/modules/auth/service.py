@@ -12,6 +12,8 @@ from app.modules.auth.repository import AuthRepository
 from app.modules.auth.models import RefreshToken
 from app.modules.auth.schemas.auth import LoginRequest, TokenResponse, ChangePasswordRequest, ChangeInitialPasswordRequest
 from app.modules.system.models import LoginLog, AuditLog
+from app.core.config import settings
+from app.core.cache import token_blacklist
 
 class AuthService:
     """
@@ -54,14 +56,22 @@ class AuthService:
         if client_type == "admin" and user.account_type != "admin":
             await _log_and_raise("Student cannot log in to admin", ErrorCode.ACCOUNT_TYPE_MISMATCH.value, status.HTTP_403_FORBIDDEN)
 
-        access_token = create_access_token(subject=user.id)
+        # 根据客户端类型确定过期时间
+        if client_type == "admin":
+            access_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES_ADMIN)
+            refresh_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS_ADMIN)
+        else:
+            access_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES_MOBILE)
+            refresh_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS_MOBILE)
+
+        access_token = create_access_token(subject=user.id, expires_delta=access_delta)
         raw_refresh = secrets.token_urlsafe(32)
         
         rt = RefreshToken(
             user_id=user.id,
             client_type=client_type,
             refresh_token_hash=hash_password(raw_refresh),
-            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=7),
+            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + refresh_delta,
             ip_address=ip_address,
             user_agent=user_agent
         )
@@ -80,6 +90,9 @@ class AuthService:
         # 更新最后登录时间
         user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
         await self.user_repo.update_user(user)
+        
+        # 确保所有变更（日志、Token、最后登录时间）都被持久化
+        await self.db.commit()
         
         return TokenResponse(
             access_token=access_token,
@@ -213,14 +226,22 @@ class AuthService:
         if not user or user.status != "active":
             raise BusinessException(message="User disabled or not found", code=ErrorCode.ACCOUNT_DISABLED.value, status_code=status.HTTP_403_FORBIDDEN)
             
-        access_token = create_access_token(subject=user.id)
+        # 根据客户端类型确定过期时间
+        if client_type == "admin":
+            access_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES_ADMIN)
+            refresh_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS_ADMIN)
+        else:
+            access_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES_MOBILE)
+            refresh_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS_MOBILE)
+
+        access_token = create_access_token(subject=user.id, expires_delta=access_delta)
         raw_refresh = secrets.token_urlsafe(32)
         
         new_rt = RefreshToken(
             user_id=user.id,
             client_type=client_type,
             refresh_token_hash=hash_password(raw_refresh),
-            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=7),
+            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + refresh_delta,
             ip_address=ip_address,
             user_agent=user_agent
         )
@@ -233,9 +254,12 @@ class AuthService:
             must_change_password=user.must_change_password
         )
 
-    async def logout(self, refresh_token: str, client_type: str):
-        """登出并撤销 Refresh Token"""
+    async def logout(self, refresh_token: str, client_type: str, user_id: int, token_payload: dict | None = None):
+        """登出并撤销 Refresh Token，并将 Access Token 加入黑名单"""
+        # 1. 撤销数据库中的 Refresh Token
         stmt = select(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.client_type == client_type,
             RefreshToken.revoked_at == None,
             RefreshToken.expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
         )
@@ -243,10 +267,15 @@ class AuthService:
         tokens = result.scalars().all()
         
         for rt in tokens:
-            if rt.client_type == client_type and verify_password(refresh_token, rt.refresh_token_hash):
+            if verify_password(refresh_token, rt.refresh_token_hash):
                 rt.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
-                await self.db.commit()
-                return
+                break
         
-        # 即使找不到或者已过期，也视为登出成功
-        pass
+        await self.db.commit()
+        
+        # 2. 将当前 Access Token 加入内存黑名单 (如果提供了 payload)
+        if token_payload:
+            jti = token_payload.get("jti")
+            exp = token_payload.get("exp")
+            if jti and exp:
+                token_blacklist.add(jti, float(exp))

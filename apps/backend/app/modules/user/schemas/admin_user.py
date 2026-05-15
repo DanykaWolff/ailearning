@@ -15,6 +15,7 @@ class AdminUpdateRequest(BaseModel):
 
 class StudentProfileCreate(BaseModel):
     """创建/更新学生档案时所携带的数据"""
+    model_config = ConfigDict(from_attributes=True)
     real_name: str = Field(..., description="学生真实姓名")
     nickname: str | None = Field(None, description="学生系统内显示的昵称")
     real_student_no: str | None = Field(None, description="学校内部实际学号")
@@ -39,6 +40,8 @@ class AdminCreateRequest(BaseModel):
     """管理员创建新管理员请求(高危操作)"""
     username: str = Field(..., description="新管理员的登录名")
     phone: str | None = Field(None, description="新管理员的手机号")
+    password: str | None = Field(None, description="手动指定的初始登录密码(为空则随机生成)")
+    init_confirmation_password: str | None = Field(None, description="手动指定的初始确认密码(为空则随机生成)")
     confirmation_password: str = Field(..., description="当前操作者(老管理员)的确认密码")
 
 class ResetStudentPasswordRequest(BaseModel):
@@ -77,3 +80,10 @@ class UserCreateResponse(BaseModel):
     """创建用户后的简要响应"""
     id: int = Field(..., description="新创建的用户ID")
     username: str = Field(..., description="新创建的用户名")
+
+class AdminCreateResponse(BaseModel):
+    """创建管理员后的详细响应，包含自动生成的密码"""
+    id: int = Field(..., description="新创建的用户ID")
+    username: str = Field(..., description="新创建的用户名")
+    password: str = Field(..., description="最终确定的登录密码")
+    confirmation_password: str = Field(..., description="最终确定的确认密码")

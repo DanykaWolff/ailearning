@@ -31,7 +31,15 @@ class Settings(BaseSettings):
     # --- JWT and password hashing ---
     JWT_SECRET: str
     JWT_ALGORITHM: str = "HS256"
-    JWT_EXPIRE_MINUTES: int = 1440
+    
+    # 分端过期时间配置
+    ACCESS_TOKEN_EXPIRE_MINUTES_ADMIN: int = 120    # 2小时
+    ACCESS_TOKEN_EXPIRE_MINUTES_MOBILE: int = 43200 # 30天
+    REFRESH_TOKEN_EXPIRE_DAYS_ADMIN: int = 7
+    REFRESH_TOKEN_EXPIRE_DAYS_MOBILE: int = 60
+    
+    # --- Development Helpers ---
+    DEBUG_SKIP_AUTH: bool = False # 开发环境下是否跳过鉴权
 
     # --- CORS ---
     # 支持逗号分隔的字符串，例如: CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000

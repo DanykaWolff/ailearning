@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, UploadFile, File, Form
-from app.core.dependencies import DbSession, CurrentUser
+from app.core.dependencies import DbSession, get_current_user
 from app.core.responses import ApiResponse, success_response
 from app.modules.system.service import UploadService
 from app.modules.system.schemas.upload import UploadedFileResponse
+from app.modules.user.models import User
 
 router = APIRouter()
 
@@ -14,12 +15,11 @@ async def upload_file(
     purpose: str = Form(...),
     file_category: str = Form(...),
     file: UploadFile = File(...),
-    current_user = Depends(CurrentUser),
+    current_user: User = Depends(get_current_user),
     service: UploadService = Depends(get_upload_service)
 ):
     """
     通用文件上传接口
-    将文件保存到本地存储，并在 UploadedFile 表中记录信息。
     """
     data = await service.upload_file(file, current_user.id, current_user.account_type, purpose, file_category)
     return success_response(data)
@@ -27,7 +27,7 @@ async def upload_file(
 @router.get("/{file_id}", response_model=ApiResponse[UploadedFileResponse])
 async def get_uploaded_file(
     file_id: int,
-    current_user = Depends(CurrentUser),
+    current_user: User = Depends(get_current_user),
     service: UploadService = Depends(get_upload_service)
 ):
     """

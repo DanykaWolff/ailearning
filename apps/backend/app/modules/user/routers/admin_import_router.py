@@ -1,11 +1,29 @@
+import os
 from fastapi import APIRouter, Depends
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from app.core.dependencies import DbSession, RedisClient, CurrentAdmin
+from app.core.dependencies import DbSession, RedisClient, get_current_active_admin
 from app.core.responses import ApiResponse, success_response
+from app.core.config import settings
 from app.modules.user.schemas.import_schema import UserImportBatchResponse, UserImportRowDTO
 from app.modules.user.import_service import UserImportService
+from app.modules.user.models import User
 
 router = APIRouter()
+
+@router.get("/template")
+async def download_template(
+    current_admin: User = Depends(get_current_active_admin)
+):
+    """
+    下载学生批量导入 Excel 模板
+    """
+    file_path = os.path.join(settings.UPLOAD_DIR, "templates", "student_import_template.xlsx")
+    return FileResponse(
+        path=file_path,
+        filename="student_import_template.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
 
 def get_import_service(db: DbSession, redis: RedisClient) -> UserImportService:
     return UserImportService(db, redis)
@@ -18,7 +36,7 @@ class ImportRequest(BaseModel):
 @router.post("", response_model=ApiResponse[UserImportBatchResponse])
 async def import_students_batch(
     req: ImportRequest,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserImportService = Depends(get_import_service)
 ):
     """
@@ -30,7 +48,7 @@ async def import_students_batch(
 @router.get("/{batch_id}", response_model=ApiResponse[UserImportBatchResponse])
 async def get_import_batch(
     batch_id: int,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserImportService = Depends(get_import_service)
 ):
     """
@@ -42,7 +60,7 @@ async def get_import_batch(
 @router.get("/{batch_id}/rows", response_model=ApiResponse[list[UserImportRowDTO]])
 async def get_import_batch_rows(
     batch_id: int,
-    current_admin = Depends(CurrentAdmin),
+    current_admin: User = Depends(get_current_active_admin),
     service: UserImportService = Depends(get_import_service)
 ):
     """

@@ -32,6 +32,12 @@ class UserRepository:
         result = await self.db.execute(select(User).where(User.username == username, User.deleted_at.is_(None)))
         return result.scalar_one_or_none()
 
+    async def get_user_by_phone(self, phone: str) -> Optional[User]:
+        if not phone:
+            return None
+        result = await self.db.execute(select(User).where(User.phone == phone, User.deleted_at.is_(None)))
+        return result.scalar_one_or_none()
+
     async def create_user(self, user: User) -> User:
         self.db.add(user)
         await self.db.flush()
