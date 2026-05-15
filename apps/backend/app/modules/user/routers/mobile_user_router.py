@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from app.core.dependencies import DbSession, RedisClient, CurrentStudent
-from app.modules.user.schemas.mobile_user import MobileUserMeResponse
+from app.modules.user.schemas.mobile_user import MobileUserMeResponse, MobileUserUpdateRequest
 from app.modules.user.service import UserService
 
 router = APIRouter()
@@ -20,3 +20,12 @@ async def get_my_profile(
     未改密的初始密码学生也可调用本只读接口。
     """
     return await service.get_student_me(current_student.id)
+
+@router.patch("/me", response_model=MobileUserMeResponse)
+async def update_my_profile(
+    req: MobileUserUpdateRequest,
+    current_student = Depends(CurrentStudent),
+    service: UserService = Depends(get_user_service)
+):
+    """修改当前学生资料"""
+    return await service.update_student_me(current_student.id, req)

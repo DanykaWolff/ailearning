@@ -2,18 +2,26 @@ import uuid
 from typing import Optional
 from redis.asyncio import Redis
 from fastapi import HTTPException, status
-from app.core.security import hash_password
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.security import hash_password, verify_password
 from app.modules.user.repository import UserRepository, StudentProfileRepository, AdminSecurityRepository
 from app.modules.user.models import User, StudentProfile, AdminSecuritySetting
-from app.modules.user.schemas.admin_user import StudentCreateRequest, AdminCreateRequest
-from app.modules.user.schemas.mobile_user import StudentProfileDTO, MobileUserMeResponse
+from app.modules.user.schemas.admin_user import (
+    StudentCreateRequest, AdminCreateRequest, StudentUpdateRequest, 
+    ResetStudentPasswordRequest, ResetAdminPasswordRequest, 
+    ResetAdminConfirmationPasswordRequest, AdminMeResponse, 
+    AdminUpdateRequest, StudentListResponse, StudentDetailResponse
+)
+from app.modules.user.schemas.mobile_user import StudentProfileDTO, MobileUserMeResponse, MobileUserUpdateRequest
+from app.modules.system.models import AuditLog
 
 class UserService:
     """
     用户域核心业务逻辑服务。
     负责学生与管理员账号的生命周期管理（创建、修改、查询）。
     """
-    def __init__(self, db, redis: Redis):
+    def __init__(self, db: AsyncSession, redis: Redis):
+        self.db = db
         self.user_repo = UserRepository(db)
         self.profile_repo = StudentProfileRepository(db)
         self.admin_sec_repo = AdminSecurityRepository(db)
@@ -104,3 +112,150 @@ class UserService:
             must_change_password=user.must_change_password,
             profile=profile_dto
         )
+
+    async def update_student_me(self, user_id: int, req: MobileUserUpdateRequest) -> MobileUserMeResponse:
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "student":
+            raise HTTPException(status_code=404, detail="Student not found")
+        if req.nickname is not None:
+            user.nickname = req.nickname
+        if req.avatar_file_id is not None:
+            user.avatar_file_id = req.avatar_file_id
+        await self.user_repo.update_user(user)
+        return await self.get_student_me(user_id)
+
+    # ------------------ Admin Student CRUD ------------------
+    async def get_students(self, skip: int = 0, limit: int = 10) -> StudentListResponse:
+        total = await self.user_repo.get_user_count_by_type("student")
+        users = await self.user_repo.get_users_by_type("student", skip, limit)
+        profiles = await self.profile_repo.get_profiles_by_user_ids([u.id for u in users])
+        profile_map = {p.user_id: p for p in profiles}
+        
+        items = []
+        for user in users:
+            p = profile_map.get(user.id)
+            items.append(StudentDetailResponse(
+                id=user.id,
+                username=user.username,
+                phone=user.phone,
+                nickname=user.nickname,
+                avatar_url=user.avatar_url,
+                status=user.status,
+                must_change_password=user.must_change_password,
+                profile=p
+            ))
+        return StudentListResponse(total=total, items=items)
+
+    async def get_student(self, user_id: int) -> StudentDetailResponse:
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "student":
+            raise HTTPException(status_code=404, detail="Student not found")
+        profile = await self.profile_repo.get_profile_by_user_id(user_id)
+        return StudentDetailResponse(
+            id=user.id,
+            username=user.username,
+            phone=user.phone,
+            nickname=user.nickname,
+            avatar_url=user.avatar_url,
+            status=user.status,
+            must_change_password=user.must_change_password,
+            profile=profile
+        )
+
+    async def update_student(self, user_id: int, req: StudentUpdateRequest, operator_id: int, ip: str | None = None, ua: str | None = None) -> StudentDetailResponse:
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "student":
+            raise HTTPException(status_code=404, detail="Student not found")
+            
+        if req.phone is not None:
+            user.phone = req.phone
+        await self.user_repo.update_user(user)
+        
+        profile = await self.profile_repo.get_profile_by_user_id(user_id)
+        if profile and req.profile:
+            profile.real_name = req.profile.real_name
+            profile.nickname = req.profile.nickname
+            profile.real_student_no = req.profile.real_student_no
+            profile.grade = req.profile.grade
+            profile.learning_stage = req.profile.learning_stage
+            profile.school_text = req.profile.school_text
+            profile.class_text = req.profile.class_text
+            await self.profile_repo.update_profile(profile)
+            
+        self._log_audit(operator_id, "update_student", user_id, ip, ua)
+        return await self.get_student(user_id)
+
+    async def set_student_status(self, user_id: int, status: str, operator_id: int, ip: str | None = None, ua: str | None = None):
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "student":
+            raise HTTPException(status_code=404, detail="Student not found")
+        user.status = status
+        await self.user_repo.update_user(user)
+        self._log_audit(operator_id, f"set_student_status_{status}", user_id, ip, ua)
+
+    async def reset_student_password(self, user_id: int, req: ResetStudentPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "student":
+            raise HTTPException(status_code=404, detail="Student not found")
+        
+        new_pwd = req.new_password or "123456"
+        user.password_hash = hash_password(new_pwd)
+        user.must_change_password = True
+        await self.user_repo.update_user(user)
+        self._log_audit(operator_id, "reset_student_password", user_id, ip, ua)
+
+    # ------------------ Admin User CRUD ------------------
+    async def get_admin_me(self, user_id: int) -> AdminMeResponse:
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise HTTPException(status_code=404, detail="Admin not found")
+        return AdminMeResponse.model_validate(user)
+
+    async def update_admin_me(self, user_id: int, req: AdminUpdateRequest) -> AdminMeResponse:
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise HTTPException(status_code=404, detail="Admin not found")
+        if req.nickname is not None:
+            user.nickname = req.nickname
+        if req.avatar_file_id is not None:
+            user.avatar_file_id = req.avatar_file_id
+        await self.user_repo.update_user(user)
+        return AdminMeResponse.model_validate(user)
+
+    async def reset_admin_password(self, user_id: int, req: ResetAdminPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
+        await self._verify_operator_confirm_pwd(operator_id, req.confirmation_password, ip, ua)
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise HTTPException(status_code=404, detail="Admin not found")
+        new_pwd = req.new_password or "admin_initial"
+        user.password_hash = hash_password(new_pwd)
+        await self.user_repo.update_user(user)
+        self._log_audit(operator_id, "reset_admin_password", user_id, ip, ua)
+
+    async def reset_admin_confirmation_password(self, user_id: int, req: ResetAdminConfirmationPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
+        await self._verify_operator_confirm_pwd(operator_id, req.confirmation_password, ip, ua)
+        admin_sec = await self.admin_sec_repo.get_by_user_id(user_id)
+        if not admin_sec:
+            raise HTTPException(status_code=404, detail="Admin security not found")
+        new_pwd = req.new_password or "admin_confirm"
+        admin_sec.confirmation_password_hash = hash_password(new_pwd)
+        await self.admin_sec_repo.create(admin_sec)
+        self._log_audit(operator_id, "reset_admin_confirmation_password", user_id, ip, ua)
+
+    # ------------------ Helpers ------------------
+    async def _verify_operator_confirm_pwd(self, operator_id: int, password: str, ip: str | None, ua: str | None):
+        admin_sec = await self.admin_sec_repo.get_by_user_id(operator_id)
+        if not admin_sec or not verify_password(password, admin_sec.confirmation_password_hash):
+            self._log_audit(operator_id, "verify_confirmation_password_failed", operator_id, ip, ua, result="failed")
+            raise HTTPException(status_code=400, detail="Invalid confirmation password")
+
+    def _log_audit(self, operator_id: int, action: str, target_id: int, ip: str | None, ua: str | None, result: str = "success"):
+        self.db.add(AuditLog(
+            operator_user_id=operator_id,
+            action=action,
+            target_type="user",
+            target_id=target_id,
+            result=result,
+            ip_address=ip,
+            user_agent=ua
+        ))

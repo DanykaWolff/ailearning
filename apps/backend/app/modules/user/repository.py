@@ -10,6 +10,23 @@ class UserRepository:
     async def get_user_by_id(self, user_id: int) -> Optional[User]:
         result = await self.db.execute(select(User).where(User.id == user_id, User.deleted_at.is_(None)))
         return result.scalar_one_or_none()
+        
+    async def get_users_by_type(self, account_type: str, skip: int = 0, limit: int = 10) -> list[User]:
+        result = await self.db.execute(
+            select(User)
+            .where(User.account_type == account_type, User.deleted_at.is_(None))
+            .order_by(User.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def get_user_count_by_type(self, account_type: str) -> int:
+        from sqlalchemy import func
+        result = await self.db.execute(
+            select(func.count()).select_from(User).where(User.account_type == account_type, User.deleted_at.is_(None))
+        )
+        return result.scalar() or 0
 
     async def get_user_by_username(self, username: str) -> Optional[User]:
         result = await self.db.execute(select(User).where(User.username == username, User.deleted_at.is_(None)))
@@ -32,6 +49,15 @@ class StudentProfileRepository:
     async def get_profile_by_user_id(self, user_id: int) -> Optional[StudentProfile]:
         result = await self.db.execute(select(StudentProfile).where(StudentProfile.user_id == user_id, StudentProfile.deleted_at.is_(None)))
         return result.scalar_one_or_none()
+
+    async def get_profiles_by_user_ids(self, user_ids: list[int]) -> list[StudentProfile]:
+        if not user_ids:
+            return []
+        result = await self.db.execute(
+            select(StudentProfile)
+            .where(StudentProfile.user_id.in_(user_ids), StudentProfile.deleted_at.is_(None))
+        )
+        return list(result.scalars().all())
         
     async def create_profile(self, profile: StudentProfile) -> StudentProfile:
         self.db.add(profile)

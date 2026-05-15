@@ -1,18 +1,18 @@
-from fastapi import APIRouter, Depends, status, UploadFile, File
+from fastapi import APIRouter, Depends, status, Request, Query
 from app.core.dependencies import DbSession, RedisClient, CurrentAdmin
-from app.modules.user.schemas.admin_user import StudentCreateRequest, AdminCreateRequest
-from app.modules.user.schemas.import_schema import UserImportBatchResponse
+from app.modules.user.schemas.admin_user import (
+    StudentCreateRequest, AdminCreateRequest, StudentUpdateRequest,
+    ResetStudentPasswordRequest, ResetAdminPasswordRequest,
+    ResetAdminConfirmationPasswordRequest, AdminMeResponse,
+    AdminUpdateRequest, StudentListResponse, StudentDetailResponse
+)
 from app.modules.user.service import UserService
-from app.modules.user.import_service import UserImportService
 from app.modules.auth.service import AuthService
 
 router = APIRouter()
 
 def get_user_service(db: DbSession, redis: RedisClient) -> UserService:
     return UserService(db, redis)
-
-def get_import_service(db: DbSession, redis: RedisClient) -> UserImportService:
-    return UserImportService(db, redis)
 
 def get_auth_service(db: DbSession, redis: RedisClient) -> AuthService:
     return AuthService(db, redis)
@@ -33,20 +33,66 @@ async def create_student(
     user = await service.create_student(req, current_admin.id)
     return {"id": user.id, "username": user.username}
 
-@router.post("/students/import", response_model=UserImportBatchResponse)
-async def import_students_batch(
-    file: UploadFile = File(...),
+@router.get("/students", response_model=StudentListResponse)
+async def get_students(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
     current_admin = Depends(CurrentAdmin),
-    service: UserImportService = Depends(get_import_service)
+    service: UserService = Depends(get_user_service)
 ):
-    """
-    通过 Excel 批量导入学生账号与档案
-    
-    必须包含 '姓名' 和 '年级' 两列。
-    系统将自动生成系统学生编号和初始密码。如果指定了账号则进行冲突检测。
-    由于 MVP 采用同步处理模式，请将单次导入文件控制在 1000 行以内。
-    """
-    return await service.import_students(file, current_admin.id)
+    """查询学生列表"""
+    return await service.get_students(skip, limit)
+
+@router.get("/students/{student_user_id}", response_model=StudentDetailResponse)
+async def get_student(
+    student_user_id: int,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """获取学生详情"""
+    return await service.get_student(student_user_id)
+
+@router.patch("/students/{student_user_id}", response_model=StudentDetailResponse)
+async def update_student(
+    student_user_id: int,
+    req: StudentUpdateRequest,
+    request: Request,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """修改学生资料"""
+    return await service.update_student(student_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+
+@router.post("/students/{student_user_id}/disable", status_code=status.HTTP_204_NO_CONTENT)
+async def disable_student(
+    student_user_id: int,
+    request: Request,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """禁用学生"""
+    await service.set_student_status(student_user_id, "disabled", current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+
+@router.post("/students/{student_user_id}/enable", status_code=status.HTTP_204_NO_CONTENT)
+async def enable_student(
+    student_user_id: int,
+    request: Request,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """启用学生"""
+    await service.set_student_status(student_user_id, "active", current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+
+@router.post("/students/{student_user_id}/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_student_password(
+    student_user_id: int,
+    req: ResetStudentPasswordRequest,
+    request: Request,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """重置学生密码"""
+    await service.reset_student_password(student_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
 
 @router.post("/admins", status_code=status.HTTP_201_CREATED)
 async def create_admin(
@@ -66,3 +112,42 @@ async def create_admin(
     
     user = await user_service.create_admin(req, current_admin.id)
     return {"id": user.id, "username": user.username}
+
+@router.get("/me", response_model=AdminMeResponse)
+async def get_admin_me(
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """获取当前管理员资料"""
+    return await service.get_admin_me(current_admin.id)
+
+@router.patch("/me", response_model=AdminMeResponse)
+async def update_admin_me(
+    req: AdminUpdateRequest,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """修改当前管理员资料"""
+    return await service.update_admin_me(current_admin.id, req)
+
+@router.post("/admins/{admin_user_id}/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_admin_password(
+    admin_user_id: int,
+    req: ResetAdminPasswordRequest,
+    request: Request,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """重置管理员登录密码"""
+    await service.reset_admin_password(admin_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+
+@router.post("/admins/{admin_user_id}/reset-confirmation-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_admin_confirmation_password(
+    admin_user_id: int,
+    req: ResetAdminConfirmationPasswordRequest,
+    request: Request,
+    current_admin = Depends(CurrentAdmin),
+    service: UserService = Depends(get_user_service)
+):
+    """重置管理员确认密码"""
+    await service.reset_admin_confirmation_password(admin_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))

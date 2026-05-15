@@ -1,0 +1,34 @@
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, status
+from app.core.dependencies import DbSession, CurrentUser
+from app.modules.system.service import UploadService
+from app.modules.system.schemas.upload import UploadedFileResponse
+
+router = APIRouter()
+
+def get_upload_service(db: DbSession) -> UploadService:
+    return UploadService(db)
+
+@router.post("", response_model=UploadedFileResponse)
+async def upload_file(
+    purpose: str = Form(...),
+    file_category: str = Form(...),
+    file: UploadFile = File(...),
+    current_user = Depends(CurrentUser),
+    service: UploadService = Depends(get_upload_service)
+):
+    """
+    通用文件上传接口
+    将文件保存到本地存储，并在 UploadedFile 表中记录信息。
+    """
+    return await service.upload_file(file, current_user.id, current_user.account_type, purpose, file_category)
+
+@router.get("/{file_id}", response_model=UploadedFileResponse)
+async def get_uploaded_file(
+    file_id: int,
+    current_user = Depends(CurrentUser),
+    service: UploadService = Depends(get_upload_service)
+):
+    """
+    获取文件记录详情
+    """
+    return await service.get_file(file_id, current_user.id, current_user.account_type)

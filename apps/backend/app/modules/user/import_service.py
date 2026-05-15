@@ -1,9 +1,14 @@
 import io
+import os
 import uuid
 import secrets
 import openpyxl
 from redis.asyncio import Redis
-from fastapi import UploadFile, HTTPException
+from fastapi import HTTPException
+from sqlalchemy import select
+from app.core.config import settings
+from app.modules.system.models import UploadedFile
+from app.modules.system.models import AuditLog
 from app.core.security import hash_password
 from app.modules.user.repository import UserRepository, StudentProfileRepository, ImportRepository
 from app.modules.user.models import User, StudentProfile, UserImportBatch, UserImportRow
@@ -21,11 +26,21 @@ class UserImportService:
         self.import_repo = ImportRepository(db)
         self.redis = redis
 
-    async def import_students(self, file: UploadFile, operator_id: int) -> UserImportBatchResponse:
+    async def import_students(self, file_id: int, operator_id: int) -> UserImportBatchResponse:
         """同步执行小批量的 Excel 学生名单导入。"""
-        content = await file.read()
+        stmt = select(UploadedFile).where(UploadedFile.id == file_id)
+        result = await self.db.execute(stmt)
+        uploaded_file = result.scalar_one_or_none()
+        
+        if not uploaded_file:
+            raise HTTPException(status_code=404, detail="Upload file not found")
+            
+        file_path = os.path.join(settings.UPLOAD_DIR, uploaded_file.purpose, uploaded_file.object_key.split('/')[-3], uploaded_file.object_key.split('/')[-2], uploaded_file.object_key.split('/')[-1])
+        if not os.path.exists(file_path):
+            file_path = os.path.join(settings.UPLOAD_DIR, uploaded_file.object_key) # fallback
+            
         try:
-            wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+            wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
             sheet = wb.active
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid Excel file format. Must be .xlsx")
@@ -49,9 +64,9 @@ class UserImportService:
 
         # 初始化导入批次记录
         batch = UserImportBatch(
-            file_id=0, # MVP 中暂时写死，因为上传系统尚未全量打通
-            file_name=file.filename or "unknown.xlsx",
-            file_hash="mock_hash",
+            file_id=file_id,
+            file_name=uploaded_file.original_name,
+            file_hash=uploaded_file.sha256 or "mock_hash",
             operator_user_id=operator_id,
             status="processing"
         )
@@ -143,6 +158,16 @@ class UserImportService:
 
         # 组装返回结构
         details_dto = [UserImportRowDTO.model_validate(r) for r in import_rows]
+        
+        self.db.add(AuditLog(
+            operator_user_id=operator_id,
+            action="import_students",
+            target_type="import_batch",
+            target_id=batch.id,
+            result="success"
+        ))
+        await self.db.commit()
+        
         return UserImportBatchResponse(
             id=batch.id,
             file_name=batch.file_name,
@@ -154,3 +179,23 @@ class UserImportService:
             created_at=batch.created_at,
             details=details_dto
         )
+
+    async def get_batch(self, batch_id: int) -> UserImportBatchResponse:
+        batch = await self.import_repo.get_batch_by_id(batch_id)
+        if not batch:
+            raise HTTPException(status_code=404, detail="Batch not found")
+        return UserImportBatchResponse(
+            id=batch.id,
+            file_name=batch.file_name,
+            status=batch.status,
+            total_count=batch.total_count,
+            success_count=batch.success_count,
+            failed_count=batch.failed_count,
+            skipped_count=batch.skipped_count,
+            created_at=batch.created_at,
+            details=[]
+        )
+        
+    async def get_batch_rows(self, batch_id: int) -> list[UserImportRowDTO]:
+        rows = await self.import_repo.get_rows_by_batch_id(batch_id)
+        return [UserImportRowDTO.model_validate(r) for r in rows]

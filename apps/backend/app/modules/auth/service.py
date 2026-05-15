@@ -2,12 +2,14 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
+from sqlalchemy import select
 
 from app.core.security import hash_password, verify_password, create_access_token
 from app.modules.user.repository import UserRepository, AdminSecurityRepository
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.models import RefreshToken
 from app.modules.auth.schemas.auth import LoginRequest, TokenResponse, ChangePasswordRequest, ChangeInitialPasswordRequest
+from app.modules.system.models import LoginLog, AuditLog
 
 class AuthService:
     """
@@ -15,69 +17,100 @@ class AuthService:
     负责处理用户登录、Token签发、密码校验与修改、以及高危操作的确认密码管理。
     """
     def __init__(self, db, redis: Redis):
+        self.db = db
         self.user_repo = UserRepository(db)
         self.auth_repo = AuthRepository(db)
         self.admin_sec_repo = AdminSecurityRepository(db)
         self.redis = redis
 
-    async def login(self, req: LoginRequest, client_type: str) -> TokenResponse:
+    async def login(self, req: LoginRequest, client_type: str, ip_address: str | None = None, user_agent: str | None = None) -> TokenResponse:
         """执行用户登录逻辑，签发长短期的访问凭证。"""
         user = await self.user_repo.get_user_by_username(req.username)
         
-        # 为了防范用户枚举攻击，无论账号存在与否，校验失败均返回一致的提示
-        if not user or not verify_password(req.password, user.password_hash):
-            raise HTTPException(status_code=400, detail="Invalid username or password")
-        
-        # 拦截已被禁用的账号
-        if user.status != "active":
-            raise HTTPException(status_code=403, detail="Account is disabled")
-            
-        # 基于端隔离的严格登录校验，防止学生登录管理后台或管理员误入移动端
-        if client_type == "mobile" and user.account_type != "student":
-            raise HTTPException(status_code=403, detail="Admin cannot log in to mobile")
-        if client_type == "admin" and user.account_type != "admin":
-            raise HTTPException(status_code=403, detail="Student cannot log in to admin")
+        async def _log_and_raise(reason: str, code: int = 400):
+            log = LoginLog(
+                user_id=user.id if user else None,
+                username=req.username,
+                client_type=client_type,
+                result="failed",
+                failure_reason=reason,
+                ip_address=ip_address,
+                user_agent=user_agent
+            )
+            self.db.add(log)
+            await self.db.commit()
+            raise HTTPException(status_code=code, detail=reason)
 
-        # 签发短期 Access Token，挂载 Subject ID
-        access_token = create_access_token(subject=user.id)
+        if not user or not verify_password(req.password, user.password_hash):
+            await _log_and_raise("Invalid username or password", 400)
         
-        # 签发强随机的长效 Refresh Token
+        if user.status != "active":
+            await _log_and_raise("Account is disabled", 403)
+            
+        if client_type == "mobile" and user.account_type != "student":
+            await _log_and_raise("Admin cannot log in to mobile", 403)
+        if client_type == "admin" and user.account_type != "admin":
+            await _log_and_raise("Student cannot log in to admin", 403)
+
+        access_token = create_access_token(subject=user.id)
         raw_refresh = secrets.token_urlsafe(32)
         
-        # 持久化 Refresh Token，保存哈希值以防数据库脱库导致 Token 滥用
         rt = RefreshToken(
             user_id=user.id,
             client_type=client_type,
             refresh_token_hash=hash_password(raw_refresh),
-            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=7)
+            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=7),
+            ip_address=ip_address,
+            user_agent=user_agent
         )
         await self.auth_repo.create_refresh_token(rt)
         
-        # 如果是学生且未修改初始密码，返回的 must_change_password 为 true
+        # 成功日志
+        self.db.add(LoginLog(
+            user_id=user.id,
+            username=req.username,
+            client_type=client_type,
+            result="success",
+            ip_address=ip_address,
+            user_agent=user_agent
+        ))
+        
+        # 更新最后登录时间
+        user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        await self.user_repo.update_user(user)
+        
         return TokenResponse(
             access_token=access_token,
             refresh_token=raw_refresh,
             must_change_password=user.must_change_password
         )
 
-    async def change_initial_password(self, user_id: int, req: ChangeInitialPasswordRequest):
+    async def change_initial_password(self, user_id: int, req: ChangeInitialPasswordRequest, ip_address: str | None = None, user_agent: str | None = None):
         """处理首次登录的强制改密流程。"""
         user = await self.user_repo.get_user_by_id(user_id)
         
-        # 只有在初次分发状态下才允许走此通道
         if not user or not user.must_change_password:
             raise HTTPException(status_code=400, detail="Not in initial password state")
             
-        # 必须校验初始密码正确性，避免利用 Token 漏洞或会话劫持修改密码
         if not verify_password(req.initial_password, user.password_hash):
             raise HTTPException(status_code=400, detail="Invalid initial password")
             
         user.password_hash = hash_password(req.new_password)
-        # 解除强制改密状态，此后该账号的常规 API 拦截将被放行
         user.must_change_password = False
         await self.user_repo.update_user(user)
 
-    async def change_password(self, user_id: int, req: ChangePasswordRequest):
+        self.db.add(AuditLog(
+            operator_user_id=user_id,
+            action="change_initial_password",
+            target_type="user",
+            target_id=user_id,
+            result="success",
+            ip_address=ip_address,
+            user_agent=user_agent
+        ))
+        await self.db.commit()
+
+    async def change_password(self, user_id: int, req: ChangePasswordRequest, ip_address: str | None = None, user_agent: str | None = None):
         """处理用户的日常密码修改。"""
         user = await self.user_repo.get_user_by_id(user_id)
         
@@ -86,17 +119,50 @@ class AuthService:
             
         user.password_hash = hash_password(req.new_password)
         await self.user_repo.update_user(user)
+        
+        self.db.add(AuditLog(
+            operator_user_id=user_id,
+            action="change_password",
+            target_type="user",
+            target_id=user_id,
+            result="success",
+            ip_address=ip_address,
+            user_agent=user_agent
+        ))
+        await self.db.commit()
 
-    async def verify_admin_confirmation_password(self, user_id: int, password: str):
+    async def verify_admin_confirmation_password(self, user_id: int, password: str, ip_address: str | None = None, user_agent: str | None = None):
         """校验管理员专属的高危操作确认密码。"""
         admin_sec = await self.admin_sec_repo.get_by_user_id(user_id)
         if not admin_sec:
             raise HTTPException(status_code=403, detail="Admin security settings not found")
             
         if not verify_password(password, admin_sec.confirmation_password_hash):
+            self.db.add(AuditLog(
+                operator_user_id=user_id,
+                action="verify_confirmation_password",
+                target_type="admin_security",
+                target_id=admin_sec.id,
+                result="failed",
+                reason="Invalid confirmation password",
+                ip_address=ip_address,
+                user_agent=user_agent
+            ))
+            await self.db.commit()
             raise HTTPException(status_code=400, detail="Invalid confirmation password")
+            
+        self.db.add(AuditLog(
+            operator_user_id=user_id,
+            action="verify_confirmation_password",
+            target_type="admin_security",
+            target_id=admin_sec.id,
+            result="success",
+            ip_address=ip_address,
+            user_agent=user_agent
+        ))
+        await self.db.commit()
 
-    async def change_confirmation_password(self, user_id: int, old_password: str, new_password: str):
+    async def change_confirmation_password(self, user_id: int, old_password: str, new_password: str, ip_address: str | None = None, user_agent: str | None = None):
         """修改管理员的确认密码。"""
         admin_sec = await self.admin_sec_repo.get_by_user_id(user_id)
         if not admin_sec:
@@ -108,3 +174,77 @@ class AuthService:
         admin_sec.confirmation_password_hash = hash_password(new_password)
         admin_sec.password_updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         await self.admin_sec_repo.create(admin_sec)
+        
+        self.db.add(AuditLog(
+            operator_user_id=user_id,
+            action="change_confirmation_password",
+            target_type="admin_security",
+            target_id=admin_sec.id,
+            result="success",
+            ip_address=ip_address,
+            user_agent=user_agent
+        ))
+        await self.db.commit()
+
+    async def refresh_token(self, refresh_token: str, client_type: str, ip_address: str | None = None, user_agent: str | None = None) -> TokenResponse:
+        """刷新 Token"""
+        stmt = select(RefreshToken).where(
+            RefreshToken.revoked_at == None,
+            RefreshToken.expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+        result = await self.db.execute(stmt)
+        tokens = result.scalars().all()
+        
+        valid_rt = None
+        for rt in tokens:
+            if rt.client_type == client_type and verify_password(refresh_token, rt.refresh_token_hash):
+                valid_rt = rt
+                break
+                
+        if not valid_rt:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+            
+        # 轮换: 撤销旧的，创建新的
+        valid_rt.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        
+        user = await self.user_repo.get_user_by_id(valid_rt.user_id)
+        if not user or user.status != "active":
+            raise HTTPException(status_code=403, detail="User disabled or not found")
+            
+        access_token = create_access_token(subject=user.id)
+        raw_refresh = secrets.token_urlsafe(32)
+        
+        new_rt = RefreshToken(
+            user_id=user.id,
+            client_type=client_type,
+            refresh_token_hash=hash_password(raw_refresh),
+            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=7),
+            ip_address=ip_address,
+            user_agent=user_agent
+        )
+        self.db.add(new_rt)
+        await self.db.commit()
+        
+        return TokenResponse(
+            access_token=access_token,
+            refresh_token=raw_refresh,
+            must_change_password=user.must_change_password
+        )
+
+    async def logout(self, refresh_token: str, client_type: str):
+        """登出并撤销 Refresh Token"""
+        stmt = select(RefreshToken).where(
+            RefreshToken.revoked_at == None,
+            RefreshToken.expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+        result = await self.db.execute(stmt)
+        tokens = result.scalars().all()
+        
+        for rt in tokens:
+            if rt.client_type == client_type and verify_password(refresh_token, rt.refresh_token_hash):
+                rt.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                await self.db.commit()
+                return
+        
+        # 即使找不到或者已过期，也视为登出成功
+        pass

@@ -54,3 +54,21 @@ class ResetAdminConfirmationPasswordRequest(BaseModel):
     """管理员重置其他管理员的确认密码请求"""
     new_password: str | None = Field(None, description="新确认密码")
     confirmation_password: str = Field(..., description="当前操作者(老管理员)的确认密码")
+
+class StudentDetailResponse(BaseModel):
+    """管理端获取学生详情的响应体"""
+    id: int = Field(..., description="学生账号的主键ID")
+    username: str = Field(..., description="学生登录名")
+    phone: str | None = Field(None, description="绑定的家长/学生手机号")
+    nickname: str | None = Field(None, description="学生的展示昵称")
+    avatar_url: str | None = Field(None, description="学生头像的可访问直链")
+    status: str = Field(..., description="账号状态：active, disabled")
+    must_change_password: bool = Field(..., description="是否处于被强制要求修改密码的状态")
+    profile: StudentProfileCreate | None = Field(None, description="学生业务档案的完整数据")
+    
+    model_config = ConfigDict(from_attributes=True)
+
+class StudentListResponse(BaseModel):
+    """管理端分页查询学生列表的响应体"""
+    total: int = Field(..., description="符合查询条件的学生总数，用于分页计算")
+    items: list[StudentDetailResponse] = Field(..., description="当前页的学生详细记录列表")

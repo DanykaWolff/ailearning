@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     
     LOG_LEVEL: str = "INFO"
     API_V1_PREFIX: str = "/api/v1"
+    
+    # --- File Uploads ---
+    UPLOAD_DIR: str = "uploads"
 
     # --- MySQL 8.0+ ---
     # 必须在 .env 中提供，格式如: mysql+asyncmy://user:pass@host:port/db

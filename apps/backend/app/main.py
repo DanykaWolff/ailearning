@@ -1,8 +1,10 @@
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.core.database import close_database
 from app.core.exceptions import register_exception_handlers
@@ -13,11 +15,13 @@ from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.trace import TraceMiddleware
 from app.core.config import settings
 from app.modules.system.routers.app import router as system_router
+from app.modules.system.routers.upload_router import router as upload_router
 from app.modules.system.schemas.common import HealthData
 from app.modules.system.service import SystemService
 from app.modules.auth.routers.admin_auth_router import router as admin_auth_router
 from app.modules.auth.routers.mobile_auth_router import router as mobile_auth_router
 from app.modules.user.routers.admin_user_router import router as admin_user_router
+from app.modules.user.routers.admin_import_router import router as admin_import_router
 from app.modules.user.routers.mobile_user_router import router as mobile_user_router
 
 
@@ -52,6 +56,9 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
     register_routes(app)
+    
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
     return app
 
@@ -59,8 +66,13 @@ def create_app() -> FastAPI:
 def register_routes(app: FastAPI) -> None:
     app.include_router(
         system_router,
-        prefix=f"{settings.API_V1_PREFIX}/common/system",
+        prefix=f"{settings.API_V1_PREFIX}/common",
         tags=["system"],
+    )
+    app.include_router(
+        upload_router,
+        prefix=f"{settings.API_V1_PREFIX}/common/uploads",
+        tags=["common", "upload"],
     )
     app.include_router(
         admin_auth_router,
@@ -71,6 +83,11 @@ def register_routes(app: FastAPI) -> None:
         admin_user_router,
         prefix=f"{settings.API_V1_PREFIX}/admin/users",
         tags=["user"],
+    )
+    app.include_router(
+        admin_import_router,
+        prefix=f"{settings.API_V1_PREFIX}/admin/imports/students",
+        tags=["import"],
     )
     app.include_router(
         mobile_auth_router,
