@@ -6,7 +6,7 @@ from app.main import app
 def test_system_health_response_shape() -> None:
     client = TestClient(app)
 
-    response = client.get("/api/v1/common/system/health", headers={"X-Trace-ID": "trace-test"})
+    response = client.get("/api/v1/common/health", headers={"X-Trace-ID": "trace-test"})
 
     assert response.status_code == 200
     body = response.json()
@@ -24,4 +24,4 @@ def test_openapi_uses_english_system_tag() -> None:
 
     assert response.status_code == 200
     openapi = response.json()
-    assert openapi["paths"]["/api/v1/common/system/health"]["get"]["tags"] == ["system"]
+    assert openapi["paths"]["/api/v1/common/health"]["get"]["tags"] == ["system"]

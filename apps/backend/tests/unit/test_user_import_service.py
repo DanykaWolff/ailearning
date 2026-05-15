@@ -10,6 +10,7 @@ def mock_db():
     db = MagicMock() # Use MagicMock for sync methods like .add()
     db.flush = AsyncMock()
     db.commit = AsyncMock()
+    db.execute = AsyncMock()
     return db
 
 @pytest.fixture
@@ -26,23 +27,33 @@ def import_service(mock_db, mock_redis):
 
 @pytest.mark.asyncio
 async def test_import_students_invalid_format(import_service):
-    # Setup
-    mock_file = MagicMock(spec=UploadFile)
-    mock_file.read = AsyncMock(return_value=b"invalid content")
-    mock_file.filename = "test.txt"
+    # Mock UploadedFile DB Result
+    mock_result = MagicMock()
+    mock_uploaded = MagicMock()
+    mock_uploaded.purpose = "student_import"
+    mock_uploaded.object_key = "student_import/2026/05/123.xlsx"
+    mock_result.scalar_one_or_none.return_value = mock_uploaded
+    import_service.db.execute.return_value = mock_result
     
-    with pytest.raises(Exception): # openpyxl will fail
-        await import_service.import_students(mock_file, operator_id=1)
+    with patch("os.path.exists", return_value=True), \
+         patch("openpyxl.load_workbook", side_effect=Exception("Invalid Format")):
+        with pytest.raises(Exception):
+            await import_service.import_students(file_id=1, operator_id=1)
 
 @pytest.mark.asyncio
 async def test_import_students_success(import_service):
-    # This is a bit complex to mock openpyxl fully, but we can mock the entire sheet processing
-    mock_file = MagicMock(spec=UploadFile)
-    mock_file.read = AsyncMock(return_value=b"dummy excel content")
-    mock_file.filename = "students.xlsx"
+    # Mock UploadedFile DB Result
+    mock_result = MagicMock()
+    mock_uploaded = MagicMock()
+    mock_uploaded.purpose = "student_import"
+    mock_uploaded.object_key = "student_import/2026/05/123.xlsx"
+    mock_uploaded.original_name = "students.xlsx"
+    mock_uploaded.sha256 = "dummy_hash"
+    mock_result.scalar_one_or_none.return_value = mock_uploaded
+    import_service.db.execute.return_value = mock_result
     
-    # Mock openpyxl.load_workbook
-    with patch("openpyxl.load_workbook") as mock_load:
+    with patch("os.path.exists", return_value=True), \
+         patch("openpyxl.load_workbook") as mock_load:
         mock_wb = MagicMock()
         mock_sheet = MagicMock()
         mock_load.return_value = mock_wb
@@ -64,7 +75,7 @@ async def test_import_students_success(import_service):
         )
         import_service.user_repo.get_user_by_username.return_value = None
         
-        response = await import_service.import_students(mock_file, operator_id=1)
+        response = await import_service.import_students(file_id=1, operator_id=1)
         
         assert response.total_count == 1
         assert response.success_count == 1
