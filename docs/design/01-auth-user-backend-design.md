@@ -111,7 +111,7 @@
 | `real_name` | varchar(64) | not null | 真实姓名 |
 | `nickname` | varchar(64) | nullable | 昵称 |
 | `real_student_no` | varchar(64) | nullable, index | 真实学号，不唯一 |
-| `grade` | varchar(32) | not null, index | 年级，首期用文本或枚举字符串 |
+| `grade` | int | not null, index | 年级，使用1-12代表小一至高三 |
 | `learning_stage` | varchar(32) | nullable | 学习阶段 |
 | `enrollment_at` | date | nullable | 入学时间 |
 | `school_text` | varchar(128) | nullable, index | 学校文本备注 |

@@ -7,7 +7,7 @@ class StudentProfileDTO(BaseModel):
     real_name: str = Field(..., description="真实姓名")
     nickname: str | None = Field(None, description="展示昵称")
     real_student_no: str | None = Field(None, description="学校内部学号")
-    grade: str = Field(..., description="当前年级(如: Grade_3)")
+    grade: int = Field(..., description="当前年级(1-12代表小一至高三)")
     learning_stage: str | None = Field(None, description="所处学习阶段")
     school_text: str | None = Field(None, description="学校名称文本")
     class_text: str | None = Field(None, description="班级名称文本")

@@ -36,7 +36,7 @@ async def test_create_student_success(user_service):
         username="newstu",
         profile={
             "real_name": "New Student",
-            "grade": "一年级"
+            "grade": 1
         }
     )
     

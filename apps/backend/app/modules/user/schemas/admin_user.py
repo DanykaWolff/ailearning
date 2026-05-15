@@ -18,7 +18,7 @@ class StudentProfileCreate(BaseModel):
     real_name: str = Field(..., description="学生真实姓名")
     nickname: str | None = Field(None, description="学生系统内显示的昵称")
     real_student_no: str | None = Field(None, description="学校内部实际学号")
-    grade: str = Field(..., description="当前所处年级(如: Grade_3)")
+    grade: int = Field(..., description="当前所处年级(1-12代表小一至高三)")
     learning_stage: str | None = Field(None, description="学习阶段归属标识")
     school_text: str | None = Field(None, description="所属学校名称")
     class_text: str | None = Field(None, description="所属班级名称")

@@ -40,7 +40,7 @@ class StudentProfile(Base):
     real_name: Mapped[str] = mapped_column(String(64), nullable=False, comment="学生真实姓名")
     nickname: Mapped[str | None] = mapped_column(String(64), nullable=True, comment="学生展示昵称")
     real_student_no: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True, comment="学校实际的学号(仅用于展示和检索)")
-    grade: Mapped[str] = mapped_column(String(32), index=True, nullable=False, comment="当前就读年级(如: Grade_3)")
+    grade: Mapped[int] = mapped_column(Integer, index=True, nullable=False, comment="当前就读年级(1-12对应小一至高三)")
     learning_stage: Mapped[str | None] = mapped_column(String(32), nullable=True, comment="所处学习阶段标识")
     enrollment_at: Mapped[datetime | None] = mapped_column(Date, nullable=True, comment="入学或报到日期")
     school_text: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True, comment="所属学校文本名称")

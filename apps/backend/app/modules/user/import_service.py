@@ -14,6 +14,15 @@ from app.modules.user.repository import UserRepository, StudentProfileRepository
 from app.modules.user.models import User, StudentProfile, UserImportBatch, UserImportRow
 from app.modules.user.schemas.import_schema import UserImportBatchResponse, UserImportRowDTO
 
+GRADE_MAP = {
+    "一年级": 1, "二年级": 2, "三年级": 3, "四年级": 4, "五年级": 5, "六年级": 6,
+    "七年级": 7, "八年级": 8, "九年级": 9,
+    "初一": 7, "初二": 8, "初三": 9,
+    "高一": 10, "高二": 11, "高三": 12,
+    "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6,
+    "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12
+}
+
 class UserImportService:
     """
     负责处理 Excel 学生名单批量导入的服务。
@@ -83,10 +92,16 @@ class UserImportService:
                 continue # 空行跳过
                 
             real_name = str(row_data[idx_name]).strip() if len(row_data) > idx_name and row_data[idx_name] else ""
-            grade = str(row_data[idx_grade]).strip() if len(row_data) > idx_grade and row_data[idx_grade] else ""
+            grade_str = str(row_data[idx_grade]).strip() if len(row_data) > idx_grade and row_data[idx_grade] else ""
             
-            if not real_name or not grade:
+            if not real_name or not grade_str:
                 import_rows.append(UserImportRow(batch_id=batch.id, row_no=row_idx, row_hash="", status="failed", message="缺少姓名或年级"))
+                failed_count += 1
+                continue
+                
+            grade_int = GRADE_MAP.get(grade_str)
+            if not grade_int:
+                import_rows.append(UserImportRow(batch_id=batch.id, row_no=row_idx, row_hash="", status="failed", message=f"无法识别的年级格式: {grade_str}"))
                 failed_count += 1
                 continue
 
@@ -125,7 +140,7 @@ class UserImportService:
                 user_id=user.id,
                 student_code=str(uuid.uuid4()).replace("-", "")[:12],
                 real_name=real_name,
-                grade=grade,
+                grade=grade_int,
                 school_text=school,
                 class_text=class_name,
                 status="active"
