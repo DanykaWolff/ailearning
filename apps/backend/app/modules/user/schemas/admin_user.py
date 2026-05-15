@@ -72,3 +72,8 @@ class StudentListResponse(BaseModel):
     """管理端分页查询学生列表的响应体"""
     total: int = Field(..., description="符合查询条件的学生总数，用于分页计算")
     items: list[StudentDetailResponse] = Field(..., description="当前页的学生详细记录列表")
+
+class UserCreateResponse(BaseModel):
+    """创建用户后的简要响应"""
+    id: int = Field(..., description="新创建的用户ID")
+    username: str = Field(..., description="新创建的用户名")

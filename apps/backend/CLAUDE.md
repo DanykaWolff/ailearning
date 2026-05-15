@@ -94,7 +94,8 @@ app/
 2. **repository.py**：封装所有数据库 CRUD 操作，Service 不允许直接操作 db_session
 3. **service.py**：核心业务逻辑编排层，聚合 Repository、Redis、Clients 和异步任务
 4. **schemas/**：定义 API 的输入输出契约（Pydantic v2，使用 `model_config`）
-5. **routers/**：仅负责接收请求、参数初筛、调用 Service，禁止写业务逻辑
+5. **routers/**：仅负责接收请求、参数初筛、调用 Service。**必须**使用 `ApiResponse[T]` 作为 `response_model`，并调用 `success_response()` 返回。禁止写业务逻辑。
+6. **异常处理**：禁止直接 `raise HTTPException`。必须 `raise BusinessException(message="...", code=ErrorCode.XXX.value)`。
 
 ### 依赖注入
 - 通过 `core/dependencies.py` 提供 `Depends()` 工厂函数
@@ -191,9 +192,14 @@ task gen-dart-module -- {mod}         # 按模块生成 Dart，如: -- ai
 1. 在 `modules/{模块}/models.py` 定义 Model
 2. 在 `modules/{模块}/repository.py` 封装数据访问
 3. 运行 `task migrate-create -- "描述"` 生成迁移
-4. 在 `modules/{模块}/schemas/` 定义 Schema（Pydantic v2，必须指定 `response_model`）
-5. 在 `modules/{模块}/service.py` 实现业务逻辑
-6. 在 `modules/{模块}/routers/` 创建路由（**必须带有端隔离前缀：`/admin/`、`/mobile/` 或 `/common/`**，并声明 `tags=["模块名"]`）
+4. 在 `modules/{模块}/schemas/` 定义 Schema（Pydantic v2）。
+5. 在 `modules/{模块}/service.py` 实现业务逻辑：
+   - 业务错误通过 `raise BusinessException(..., code=ErrorCode.XXX.value)` 抛出。
+6. 在 `modules/{模块}/routers/` 创建路由：
+   - **必须**带有端隔离前缀：`/admin/`、`/mobile/` 或 `/common/`。
+   - **必须**声明 `tags=["模块名"]`。
+   - **必须**设置 `response_model=ApiResponse[YourDTO]`。
+   - **必须**返回 `success_response(data)`。
 7. 在 `main.py` 中注册路由
 8. 运行 `task export-openapi` 分别同步 Web 与 Mobile 的契约
 9. 运行 `task gen-types-module -- {模块}` 和 `task gen-dart-module -- {模块}` 更新客户端

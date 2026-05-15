@@ -17,6 +17,8 @@ class ErrorCode(IntEnum):
     TOKEN_EXPIRED = 20002       # Token 已过期
     TOKEN_INVALID = 20003       # Token 无效
     FORBIDDEN = 20004           # 无权限访问此资源
+    ACCOUNT_DISABLED = 20005    # 账号已被禁用
+    ACCOUNT_TYPE_MISMATCH = 20006 # 账号类型不匹配 (如管理员登录移动端)
 
     # ================= 用户模块 (30000 - 39999) =================
     USER_NOT_EXISTS = 30001     # 用户不存在

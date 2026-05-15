@@ -1,9 +1,11 @@
 import secrets
 from datetime import datetime, timedelta, timezone
-from fastapi import HTTPException, status
+from fastapi import status
 from redis.asyncio import Redis
 from sqlalchemy import select
 
+from app.core.exceptions import BusinessException
+from app.shared.enums.error_code import ErrorCode
 from app.core.security import hash_password, verify_password, create_access_token
 from app.modules.user.repository import UserRepository, AdminSecurityRepository
 from app.modules.auth.repository import AuthRepository
@@ -27,7 +29,7 @@ class AuthService:
         """执行用户登录逻辑，签发长短期的访问凭证。"""
         user = await self.user_repo.get_user_by_username(req.username)
         
-        async def _log_and_raise(reason: str, code: int = 400):
+        async def _log_and_raise(reason: str, code: int, status_code: int = status.HTTP_400_BAD_REQUEST):
             log = LoginLog(
                 user_id=user.id if user else None,
                 username=req.username,
@@ -39,18 +41,18 @@ class AuthService:
             )
             self.db.add(log)
             await self.db.commit()
-            raise HTTPException(status_code=code, detail=reason)
+            raise BusinessException(message=reason, code=code, status_code=status_code)
 
         if not user or not verify_password(req.password, user.password_hash):
-            await _log_and_raise("Invalid username or password", 400)
+            await _log_and_raise("Invalid username or password", ErrorCode.PASSWORD_ERROR.value, status.HTTP_401_UNAUTHORIZED)
         
         if user.status != "active":
-            await _log_and_raise("Account is disabled", 403)
+            await _log_and_raise("Account is disabled", ErrorCode.ACCOUNT_DISABLED.value, status.HTTP_403_FORBIDDEN)
             
         if client_type == "mobile" and user.account_type != "student":
-            await _log_and_raise("Admin cannot log in to mobile", 403)
+            await _log_and_raise("Admin cannot log in to mobile", ErrorCode.ACCOUNT_TYPE_MISMATCH.value, status.HTTP_403_FORBIDDEN)
         if client_type == "admin" and user.account_type != "admin":
-            await _log_and_raise("Student cannot log in to admin", 403)
+            await _log_and_raise("Student cannot log in to admin", ErrorCode.ACCOUNT_TYPE_MISMATCH.value, status.HTTP_403_FORBIDDEN)
 
         access_token = create_access_token(subject=user.id)
         raw_refresh = secrets.token_urlsafe(32)
@@ -90,10 +92,10 @@ class AuthService:
         user = await self.user_repo.get_user_by_id(user_id)
         
         if not user or not user.must_change_password:
-            raise HTTPException(status_code=400, detail="Not in initial password state")
+            raise BusinessException(message="Not in initial password state", code=ErrorCode.VALIDATION_ERROR.value)
             
         if not verify_password(req.initial_password, user.password_hash):
-            raise HTTPException(status_code=400, detail="Invalid initial password")
+            raise BusinessException(message="Invalid initial password", code=ErrorCode.PASSWORD_ERROR.value)
             
         user.password_hash = hash_password(req.new_password)
         user.must_change_password = False
@@ -115,7 +117,7 @@ class AuthService:
         user = await self.user_repo.get_user_by_id(user_id)
         
         if not verify_password(req.old_password, user.password_hash):
-            raise HTTPException(status_code=400, detail="Invalid old password")
+            raise BusinessException(message="Invalid old password", code=ErrorCode.PASSWORD_ERROR.value)
             
         user.password_hash = hash_password(req.new_password)
         await self.user_repo.update_user(user)
@@ -135,7 +137,7 @@ class AuthService:
         """校验管理员专属的高危操作确认密码。"""
         admin_sec = await self.admin_sec_repo.get_by_user_id(user_id)
         if not admin_sec:
-            raise HTTPException(status_code=403, detail="Admin security settings not found")
+            raise BusinessException(message="Admin security settings not found", code=ErrorCode.FORBIDDEN.value, status_code=status.HTTP_403_FORBIDDEN)
             
         if not verify_password(password, admin_sec.confirmation_password_hash):
             self.db.add(AuditLog(
@@ -149,7 +151,7 @@ class AuthService:
                 user_agent=user_agent
             ))
             await self.db.commit()
-            raise HTTPException(status_code=400, detail="Invalid confirmation password")
+            raise BusinessException(message="Invalid confirmation password", code=ErrorCode.PASSWORD_ERROR.value)
             
         self.db.add(AuditLog(
             operator_user_id=user_id,
@@ -166,10 +168,10 @@ class AuthService:
         """修改管理员的确认密码。"""
         admin_sec = await self.admin_sec_repo.get_by_user_id(user_id)
         if not admin_sec:
-            raise HTTPException(status_code=403, detail="Admin security settings not found")
+            raise BusinessException(message="Admin security settings not found", code=ErrorCode.FORBIDDEN.value, status_code=status.HTTP_403_FORBIDDEN)
             
         if not verify_password(old_password, admin_sec.confirmation_password_hash):
-            raise HTTPException(status_code=400, detail="Invalid old confirmation password")
+            raise BusinessException(message="Invalid old confirmation password", code=ErrorCode.PASSWORD_ERROR.value)
         
         admin_sec.confirmation_password_hash = hash_password(new_password)
         admin_sec.password_updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -202,14 +204,14 @@ class AuthService:
                 break
                 
         if not valid_rt:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+            raise BusinessException(message="Invalid or expired refresh token", code=ErrorCode.TOKEN_INVALID.value, status_code=status.HTTP_401_UNAUTHORIZED)
             
         # 轮换: 撤销旧的，创建新的
         valid_rt.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
         
         user = await self.user_repo.get_user_by_id(valid_rt.user_id)
         if not user or user.status != "active":
-            raise HTTPException(status_code=403, detail="User disabled or not found")
+            raise BusinessException(message="User disabled or not found", code=ErrorCode.ACCOUNT_DISABLED.value, status_code=status.HTTP_403_FORBIDDEN)
             
         access_token = create_access_token(subject=user.id)
         raw_refresh = secrets.token_urlsafe(32)

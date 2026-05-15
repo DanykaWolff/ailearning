@@ -11,6 +11,9 @@ from app.modules.system.schemas.common import HealthData
 from app.modules.system.models import UploadedFile
 
 
+from app.core.exceptions import BusinessException
+from app.shared.enums.error_code import ErrorCode
+
 class SystemService:
     """系统基础服务，处理健康检查、基础配置拉取等无权限要求的公开业务逻辑。"""
     def get_health(self) -> HealthData:
@@ -88,11 +91,11 @@ class UploadService:
         result = await self.db.execute(stmt)
         record = result.scalar_one_or_none()
         if not record:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="文件不存在")
+            raise BusinessException(message="文件不存在", code=ErrorCode.NOT_FOUND.value, status_code=status.HTTP_404_NOT_FOUND)
             
         # 安全隔离策略：学生端调用只能查看自身上传的文件，防止通过枚举 file_id 盗取他人敏感附件
         # 注：若某些文件为公共资源，应由相应的公共接口返回 url，本基础接口保持严格的属主隔离
         if client_type == "student" and record.uploader_user_id != user_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问该文件")
+            raise BusinessException(message="无权访问该文件", code=ErrorCode.FORBIDDEN.value, status_code=status.HTTP_403_FORBIDDEN)
             
         return record

@@ -72,7 +72,7 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(
         upload_router,
         prefix=f"{settings.API_V1_PREFIX}/common/uploads",
-        tags=["common", "upload"],
+        tags=["system"],
     )
     app.include_router(
         admin_auth_router,
@@ -87,7 +87,7 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(
         admin_import_router,
         prefix=f"{settings.API_V1_PREFIX}/admin/imports/students",
-        tags=["import"],
+        tags=["user"],
     )
     app.include_router(
         mobile_auth_router,

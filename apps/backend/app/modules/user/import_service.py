@@ -23,6 +23,9 @@ GRADE_MAP = {
     "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12
 }
 
+from app.core.exceptions import BusinessException
+from app.shared.enums.error_code import ErrorCode
+
 class UserImportService:
     """
     负责处理 Excel 学生名单批量导入的服务。
@@ -42,7 +45,7 @@ class UserImportService:
         uploaded_file = result.scalar_one_or_none()
         
         if not uploaded_file:
-            raise HTTPException(status_code=404, detail="Upload file not found")
+            raise BusinessException(message="Upload file not found", code=ErrorCode.NOT_FOUND.value)
             
         file_path = os.path.join(settings.UPLOAD_DIR, uploaded_file.purpose, uploaded_file.object_key.split('/')[-3], uploaded_file.object_key.split('/')[-2], uploaded_file.object_key.split('/')[-1])
         if not os.path.exists(file_path):
@@ -52,11 +55,11 @@ class UserImportService:
             wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
             sheet = wb.active
         except Exception:
-            raise HTTPException(status_code=400, detail="Invalid Excel file format. Must be .xlsx")
+            raise BusinessException(message="Invalid Excel file format. Must be .xlsx", code=ErrorCode.VALIDATION_ERROR.value)
             
         rows = list(sheet.iter_rows(values_only=True))
         if not rows or len(rows) < 2:
-            raise HTTPException(status_code=400, detail="Excel is empty or missing data rows")
+            raise BusinessException(message="Excel is empty or missing data rows", code=ErrorCode.VALIDATION_ERROR.value)
             
         headers = [str(h).strip() if h else "" for h in rows[0]]
         
@@ -64,7 +67,7 @@ class UserImportService:
             idx_name = headers.index("姓名")
             idx_grade = headers.index("年级")
         except ValueError:
-            raise HTTPException(status_code=400, detail="Excel missing required columns: '姓名', '年级'")
+            raise BusinessException(message="Excel missing required columns: '姓名', '年级'", code=ErrorCode.VALIDATION_ERROR.value)
             
         idx_username = headers.index("账号") if "账号" in headers else -1
         idx_phone = headers.index("手机号") if "手机号" in headers else -1
@@ -198,7 +201,7 @@ class UserImportService:
     async def get_batch(self, batch_id: int) -> UserImportBatchResponse:
         batch = await self.import_repo.get_batch_by_id(batch_id)
         if not batch:
-            raise HTTPException(status_code=404, detail="Batch not found")
+            raise BusinessException(message="Batch not found", code=ErrorCode.NOT_FOUND.value)
         return UserImportBatchResponse(
             id=batch.id,
             file_name=batch.file_name,

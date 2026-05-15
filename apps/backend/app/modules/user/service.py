@@ -15,6 +15,9 @@ from app.modules.user.schemas.admin_user import (
 from app.modules.user.schemas.mobile_user import StudentProfileDTO, MobileUserMeResponse, MobileUserUpdateRequest
 from app.modules.system.models import AuditLog
 
+from app.core.exceptions import BusinessException
+from app.shared.enums.error_code import ErrorCode
+
 class UserService:
     """
     用户域核心业务逻辑服务。
@@ -31,7 +34,7 @@ class UserService:
         """创建单个学生账号并初始化其业务档案。"""
         existing = await self.user_repo.get_user_by_username(req.username)
         if existing:
-            raise HTTPException(status_code=400, detail="Username already exists")
+            raise BusinessException(message="Username already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
         
         # 对于 MVP，若管理员未指定则赋予基础弱密码 123456
         # 该安全隐患会被后置的 `must_change_password=True` 强制拦截策略所弥补
@@ -69,7 +72,7 @@ class UserService:
         """创建子级系统管理员账号。"""
         existing = await self.user_repo.get_user_by_username(req.username)
         if existing:
-            raise HTTPException(status_code=400, detail="Username already exists")
+            raise BusinessException(message="Username already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
             
         # Admin 不需要走 must_change_password 拦截逻辑
         raw_password = "admin_initial" 
@@ -97,7 +100,7 @@ class UserService:
         """组装供移动端展示的当前学生全局信息。"""
         user = await self.user_repo.get_user_by_id(user_id)
         if not user:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise BusinessException(message="User not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
             
         profile = await self.profile_repo.get_profile_by_user_id(user_id)
         profile_dto = None
@@ -116,7 +119,7 @@ class UserService:
     async def update_student_me(self, user_id: int, req: MobileUserUpdateRequest) -> MobileUserMeResponse:
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "student":
-            raise HTTPException(status_code=404, detail="Student not found")
+            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         if req.nickname is not None:
             user.nickname = req.nickname
         if req.avatar_file_id is not None:
@@ -149,7 +152,7 @@ class UserService:
     async def get_student(self, user_id: int) -> StudentDetailResponse:
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "student":
-            raise HTTPException(status_code=404, detail="Student not found")
+            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         profile = await self.profile_repo.get_profile_by_user_id(user_id)
         return StudentDetailResponse(
             id=user.id,
@@ -165,7 +168,7 @@ class UserService:
     async def update_student(self, user_id: int, req: StudentUpdateRequest, operator_id: int, ip: str | None = None, ua: str | None = None) -> StudentDetailResponse:
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "student":
-            raise HTTPException(status_code=404, detail="Student not found")
+            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
             
         if req.phone is not None:
             user.phone = req.phone
@@ -188,7 +191,7 @@ class UserService:
     async def set_student_status(self, user_id: int, status: str, operator_id: int, ip: str | None = None, ua: str | None = None):
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "student":
-            raise HTTPException(status_code=404, detail="Student not found")
+            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         user.status = status
         await self.user_repo.update_user(user)
         self._log_audit(operator_id, f"set_student_status_{status}", user_id, ip, ua)
@@ -196,7 +199,7 @@ class UserService:
     async def reset_student_password(self, user_id: int, req: ResetStudentPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "student":
-            raise HTTPException(status_code=404, detail="Student not found")
+            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         
         new_pwd = req.new_password or "123456"
         user.password_hash = hash_password(new_pwd)
@@ -208,13 +211,13 @@ class UserService:
     async def get_admin_me(self, user_id: int) -> AdminMeResponse:
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "admin":
-            raise HTTPException(status_code=404, detail="Admin not found")
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         return AdminMeResponse.model_validate(user)
 
     async def update_admin_me(self, user_id: int, req: AdminUpdateRequest) -> AdminMeResponse:
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "admin":
-            raise HTTPException(status_code=404, detail="Admin not found")
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         if req.nickname is not None:
             user.nickname = req.nickname
         if req.avatar_file_id is not None:
@@ -226,7 +229,7 @@ class UserService:
         await self._verify_operator_confirm_pwd(operator_id, req.confirmation_password, ip, ua)
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "admin":
-            raise HTTPException(status_code=404, detail="Admin not found")
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         new_pwd = req.new_password or "admin_initial"
         user.password_hash = hash_password(new_pwd)
         await self.user_repo.update_user(user)
@@ -236,7 +239,7 @@ class UserService:
         await self._verify_operator_confirm_pwd(operator_id, req.confirmation_password, ip, ua)
         admin_sec = await self.admin_sec_repo.get_by_user_id(user_id)
         if not admin_sec:
-            raise HTTPException(status_code=404, detail="Admin security not found")
+            raise BusinessException(message="Admin security not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
         new_pwd = req.new_password or "admin_confirm"
         admin_sec.confirmation_password_hash = hash_password(new_pwd)
         await self.admin_sec_repo.create(admin_sec)
@@ -247,7 +250,7 @@ class UserService:
         admin_sec = await self.admin_sec_repo.get_by_user_id(operator_id)
         if not admin_sec or not verify_password(password, admin_sec.confirmation_password_hash):
             self._log_audit(operator_id, "verify_confirmation_password_failed", operator_id, ip, ua, result="failed")
-            raise HTTPException(status_code=400, detail="Invalid confirmation password")
+            raise BusinessException(message="Invalid confirmation password", code=ErrorCode.PASSWORD_ERROR.value)
 
     def _log_audit(self, operator_id: int, action: str, target_id: int, ip: str | None, ua: str | None, result: str = "success"):
         self.db.add(AuditLog(
