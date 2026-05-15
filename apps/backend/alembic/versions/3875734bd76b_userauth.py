@@ -1,8 +1,8 @@
-"""baseline backend architecture
+"""userauth
 
-Revision ID: c4e5eaee2cd0
+Revision ID: 3875734bd76b
 Revises: 
-Create Date: 2026-05-13 21:51:17.184165
+Create Date: 2026-05-15 02:22:26.662302
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'c4e5eaee2cd0'
+revision: str = '3875734bd76b'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

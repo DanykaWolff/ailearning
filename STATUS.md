@@ -7,9 +7,9 @@
 - [x] **阶段零：项目骨架与规范确立 (Monorepo 架构、Taskfile、AI Context)**
 - [x] **阶段一：各端框架初始化与基础设施打通**
 - [x] **阶段二：核心业务 API 与数据库表设计** (完成 Auth/User MVP 与批量导入)
-- [ ] **阶段三：管理后台与移动端 UI 基础实现** 👈 **我们在这里**
 - [ ] **阶段三：管理后台与移动端 UI 基础实现**
-- [ ] **阶段四：全链路跨端联调与功能完善**
+- [ ] **阶段四：人工审核优化阶段** 👈 **我们在这里**
+- [ ] **阶段五：全链路跨端联调与功能完善**
 
 ---
 
@@ -54,3 +54,7 @@
 * **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 * **[部署备注]**: 后端 Dockerfile 已改为 uv 构建，不再依赖 `requirements.txt`；本机 Docker Desktop Linux engine 未运行，镜像构建需在 Docker daemon 可用后复测。
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。
+* **[审计发现]**: 
+    1. 缺少 Auth/User MVP 与批量导入功能的测试逻辑。
+    2. `init_admin.py` 脚本未在架构文档和 Taskfile 中体现（已修复）。
+    3. 存在两处 `scripts` 目录（`apps/backend/scripts` 与 `apps/backend/app/scripts`），建议后续整合。

@@ -43,6 +43,12 @@ tasks:
     cmds:
       - uv run python -m app.scripts.redis_check
 
+  init-admin:
+    desc: "初始化首个管理员账号。支持环境变量: INIT_ADMIN_USERNAME, INIT_ADMIN_PASSWORD, INIT_ADMIN_CONFIRM_PASSWORD"
+    dir: apps/backend
+    cmds:
+      - uv run python -m app.scripts.init_admin
+
   export-openapi:
     desc: "从后端应用直接导出接口契约"
     dir: apps/backend

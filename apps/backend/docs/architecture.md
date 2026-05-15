@@ -92,7 +92,8 @@ app/
 │
 ├── scripts/                       # 🛠️ 独立运行的辅助工具脚本
 │   ├── export_openapi.py          # 导出 OpenAPI 契约 JSON
-│   └── redis_check.py             # 验证 Redis 连接状态
+│   ├── redis_check.py             # 验证 Redis 连接状态
+│   └── init_admin.py              # 初始化首个管理员账号 (含高危确认码)
 │
 └── main.py                        # 🚀 FastAPI 入口 (App 实例化、中间件挂载、路由聚合)
 ```
