@@ -30,11 +30,11 @@ def get_sync_url() -> str:
 
 
 def include_object(object_, name, type_, reflected, compare_to) -> bool:
-    # The development database may contain legacy or out-of-scope tables. This
-    # refactor must not generate destructive drops for tables not owned by the
-    # current SQLAlchemy metadata.
-    if reflected and compare_to is None:
+    # 如果是表级别，且该表在代码中完全没有定义，则不处理（保护非本项目管理的表）
+    if type_ == "table" and reflected and compare_to is None:
         return False
+    
+    # 对于其他情况（如字段变更），允许进行对比和生成删除指令
     return True
 
 

@@ -56,5 +56,6 @@
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。
 * **[审计发现]**: 
     1. 缺少 Auth/User MVP 与批量导入功能的测试逻辑。
-    2. `init_admin.py` 脚本未在架构文档和 Taskfile 中体现（已修复）。
-    3. 存在两处 `scripts` 目录（`apps/backend/scripts` 与 `apps/backend/app/scripts`），建议后续整合。
+    2. `init_admin.py` 脚本未在架构文档和 Taskfile 中体现（已修复，变量已补全至 `.env.example`）。
+    3. 存在两处 `scripts` 目录（`apps/backend/scripts` 与 `apps/backend/app/scripts`），建议后续整合（已修复，统一收拢至 `app/scripts`）。
+    4. 确立全量 UTF-8 (without BOM) 编码规范。
