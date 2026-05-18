@@ -402,7 +402,7 @@ class UserService:
 
     async def delete_admin(self, user_id: int, operator_id: int, ip: str | None = None, ua: str | None = None):
         """软删除管理员"""
-        from datetime import datetime
+        from datetime import datetime, UTC
         from fastapi import status as http_status
         
         user = await self.user_repo.get_user_by_id(user_id)
@@ -413,7 +413,7 @@ class UserService:
         if user_id == operator_id:
             raise BusinessException(message="Cannot delete yourself", code=ErrorCode.FORBIDDEN.value, status_code=http_status.HTTP_403_FORBIDDEN)
             
-        user.deleted_at = datetime.utcnow()
+        user.deleted_at = datetime.now(UTC)
         await self.user_repo.update_user(user)
         self._log_audit(operator_id, "delete_admin", user_id, ip, ua)
         await self.db.commit()
