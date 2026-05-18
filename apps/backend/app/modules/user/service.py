@@ -15,6 +15,7 @@ from app.modules.user.schemas.admin_user import (
 )
 from app.modules.user.schemas.mobile_user import StudentProfileDTO, MobileUserMeResponse, MobileUserUpdateRequest
 from app.modules.system.models import AuditLog
+from app.modules.system.repository import FileRepository
 
 from app.core.exceptions import BusinessException
 from app.shared.enums.error_code import ErrorCode
@@ -29,6 +30,7 @@ class UserService:
         self.user_repo = UserRepository(db)
         self.profile_repo = StudentProfileRepository(db)
         self.admin_sec_repo = AdminSecurityRepository(db)
+        self.file_repo = FileRepository(db)
         self.redis = redis
 
     async def create_student(self, req: StudentCreateRequest, creator_id: int) -> User:
@@ -113,6 +115,17 @@ class UserService:
         await self.admin_sec_repo.create(admin_sec)
         await self.db.commit()
         return user, raw_password, raw_confirm_pwd
+
+    async def _resolve_avatar_url(self, user: User, file_map: dict[int, str] | None = None) -> str | None:
+        """解析头像 URL，优先使用 avatar_file_id 关联的文件 URL"""
+        if user.avatar_file_id:
+            if file_map and user.avatar_file_id in file_map:
+                return file_map[user.avatar_file_id]
+            
+            file = await self.file_repo.get_file_by_id(user.avatar_file_id)
+            if file:
+                return file.url
+        return user.avatar_url
         
     async def get_student_me(self, user_id: int) -> MobileUserMeResponse:
         """组装供移动端展示的当前学生全局信息。"""
@@ -129,7 +142,7 @@ class UserService:
             id=user.id,
             username=user.username,
             nickname=user.nickname,
-            avatar_url=user.avatar_url,
+            avatar_url=await self._resolve_avatar_url(user),
             must_change_password=user.must_change_password,
             profile=profile_dto
         )
@@ -153,6 +166,11 @@ class UserService:
         profiles = await self.profile_repo.get_profiles_by_user_ids([u.id for u in users])
         profile_map = {p.user_id: p for p in profiles}
         
+        # 批量获取头像 URL
+        avatar_ids = [u.avatar_file_id for u in users if u.avatar_file_id]
+        avatar_files = await self.file_repo.get_files_by_ids(avatar_ids)
+        avatar_map = {f.id: f.url for f in avatar_files}
+
         items = []
         for user in users:
             p = profile_map.get(user.id)
@@ -161,7 +179,7 @@ class UserService:
                 username=user.username,
                 phone=user.phone,
                 nickname=user.nickname,
-                avatar_url=user.avatar_url,
+                avatar_url=await self._resolve_avatar_url(user, avatar_map),
                 status=user.status,
                 must_change_password=user.must_change_password,
                 profile=p
