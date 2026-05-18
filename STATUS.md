@@ -50,7 +50,15 @@
 
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
-* **[2026-05-18]**: 完成高优先级 Bug 修复与安全加固（5项）：
+* **[2026-05-18 PM]**: 补充管理员管理功能（6项）：
+    1. **设计文档更新**：`docs/design/01-auth-user-backend-design.md` 6.3 节重新组织，新增管理员管理、批量导入模板下载接口说明。
+    2. **管理员列表与详情**：新增 `GET /api/v1/admin/users/admins` 列表接口、`GET /api/v1/admin/users/admins/{admin_user_id}` 详情接口。
+    3. **管理员资料更新**：新增 `PATCH /api/v1/admin/users/admins/{admin_user_id}` 接口，支持修改手机号、昵称、头像。
+    4. **管理员启用/禁用**：新增 `POST /api/v1/admin/users/admins/{admin_user_id}/disable` 和 `enable` 接口，防止自我禁用。
+    5. **管理员软删除**：新增 `DELETE /api/v1/admin/users/admins/{admin_user_id}` 接口，防止自我删除。
+    6. **Schemas 扩展**：新增 `AdminListResponse`、`AdminDetailResponse`、`AdminUpdateByAdminRequest` DTO。
+* **[验证记录]**: 语法检查通过；路由注册验证通过（9个管理员管理接口）；现有测试 `test_create_student_success` 通过。
+* **[2026-05-18 AM]**: 完成高优先级 Bug 修复与安全加固（5项）：
     1. **导入幂等与去重逻辑完整实现**：`import_service.py` 全面重写，实现 row_hash 行内去重、import_match_key 软匹配键生成、分层匹配策略（账号唯一字段 → 软匹配）、upsert 模式、skipped_count 正确统计、文件权限校验（purpose/file_category/uploader 三重校验）。
     2. **确认密码锁定机制**：`AuthService.verify_admin_confirmation_password()` 实现连续失败 5 次锁定 30 分钟，锁定期间直接拒绝并写审计日志，成功后重置计数。
     3. **删除 InitialCredential 表**：功能已由 `must_change_password` + `audit_logs` 完全覆盖，删除冗余表和模型，生成并执行 Alembic 迁移 `a1b2c3d4e5f6`。

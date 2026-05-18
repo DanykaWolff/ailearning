@@ -410,11 +410,18 @@ Refresh token 会话表，支持同端多设备在线。
 
 ### 6.3 Admin Auth/User
 
+#### 认证相关
 - `POST /api/v1/admin/auth/login`：管理员登录。
 - `POST /api/v1/admin/auth/refresh`：刷新 token。
 - `POST /api/v1/admin/auth/logout`：退出登录。
+- `POST /api/v1/admin/auth/confirmation-password/verify`：校验管理员确认密码。
+- `POST /api/v1/admin/auth/confirmation-password/change`：管理员修改自己的确认密码。
+
+#### 当前管理员资料
 - `GET /api/v1/admin/users/me`：当前管理员信息。
 - `PATCH /api/v1/admin/users/me`：更新当前管理员资料，例如昵称、头像。
+
+#### 学生管理
 - `POST /api/v1/admin/users/students`：创建学生。
 - `GET /api/v1/admin/users/students`：学生列表。
 - `GET /api/v1/admin/users/students/{student_user_id}`：学生详情。
@@ -422,11 +429,20 @@ Refresh token 会话表，支持同端多设备在线。
 - `POST /api/v1/admin/users/students/{student_user_id}/disable`：禁用学生。
 - `POST /api/v1/admin/users/students/{student_user_id}/enable`：启用学生。
 - `POST /api/v1/admin/users/students/{student_user_id}/reset-password`：重置学生登录密码。重置后，该学生的 `must_change_password` 状态将被重新置为 `true`，下次登录必须强制改密。
+
+#### 管理员管理
 - `POST /api/v1/admin/users/admins`：创建管理员，需要管理员确认密码。
+- `GET /api/v1/admin/users/admins`：管理员列表。
+- `GET /api/v1/admin/users/admins/{admin_user_id}`：管理员详情。
+- `PATCH /api/v1/admin/users/admins/{admin_user_id}`：更新管理员资料（昵称、头像等）。
+- `POST /api/v1/admin/users/admins/{admin_user_id}/disable`：禁用管理员。
+- `POST /api/v1/admin/users/admins/{admin_user_id}/enable`：启用管理员。
+- `DELETE /api/v1/admin/users/admins/{admin_user_id}`：删除管理员（软删除）。
 - `POST /api/v1/admin/users/admins/{admin_user_id}/reset-password`：重置管理员登录密码，需要管理员确认密码。
 - `POST /api/v1/admin/users/admins/{admin_user_id}/reset-confirmation-password`：重置其他管理员的确认密码，需要当前管理员校验自己的确认密码。
-- `POST /api/v1/admin/auth/confirmation-password/verify`：校验管理员确认密码。
-- `POST /api/v1/admin/auth/confirmation-password/change`：管理员修改自己的确认密码。
+
+#### 批量导入
+- `GET /api/v1/admin/imports/students/template`：下载学生批量导入 Excel 模板。
 - `POST /api/v1/admin/imports/students`：基于已上传的导入文件创建学生导入批次。
 - `GET /api/v1/admin/imports/students/{batch_id}`：导入批次详情。
 - `GET /api/v1/admin/imports/students/{batch_id}/rows`：导入明细列表。

@@ -11,7 +11,8 @@ from app.modules.user.schemas.admin_user import (
     StudentCreateRequest, AdminCreateRequest, StudentUpdateRequest, 
     ResetStudentPasswordRequest, ResetAdminPasswordRequest, 
     ResetAdminConfirmationPasswordRequest, AdminMeResponse, 
-    AdminUpdateRequest, StudentListResponse, StudentDetailResponse
+    AdminUpdateRequest, StudentListResponse, StudentDetailResponse,
+    AdminListResponse, AdminDetailResponse, AdminUpdateByAdminRequest
 )
 from app.modules.user.schemas.mobile_user import StudentProfileDTO, MobileUserMeResponse, MobileUserUpdateRequest
 from app.modules.system.models import AuditLog
@@ -313,6 +314,108 @@ class UserService:
         admin_sec.confirmation_password_hash = hash_password(new_pwd)
         await self.admin_sec_repo.create(admin_sec)
         self._log_audit(operator_id, "reset_admin_confirmation_password", user_id, ip, ua)
+        await self.db.commit()
+
+    # ------------------ Admin Management ------------------
+    async def get_admins(self, skip: int = 0, limit: int = 10) -> AdminListResponse:
+        """获取管理员列表"""
+        total = await self.user_repo.get_user_count_by_type("admin")
+        users = await self.user_repo.get_users_by_type("admin", skip, limit)
+        
+        # 批量获取头像 URL
+        avatar_ids = [u.avatar_file_id for u in users if u.avatar_file_id]
+        avatar_files = await self.file_repo.get_files_by_ids(avatar_ids)
+        avatar_map = {f.id: f.url for f in avatar_files}
+
+        items = []
+        for user in users:
+            items.append(AdminDetailResponse(
+                id=user.id,
+                username=user.username,
+                phone=user.phone,
+                nickname=user.nickname,
+                avatar_url=await self._resolve_avatar_url(user, avatar_map),
+                status=user.status,
+                must_change_password=user.must_change_password,
+                created_at=user.created_at.isoformat() if user.created_at else "",
+                last_login_at=user.last_login_at.isoformat() if user.last_login_at else None
+            ))
+        return AdminListResponse(total=total, items=items)
+
+    async def get_admin(self, user_id: int) -> AdminDetailResponse:
+        """获取管理员详情"""
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
+        return AdminDetailResponse(
+            id=user.id,
+            username=user.username,
+            phone=user.phone,
+            nickname=user.nickname,
+            avatar_url=await self._resolve_avatar_url(user),
+            status=user.status,
+            must_change_password=user.must_change_password,
+            created_at=user.created_at.isoformat() if user.created_at else "",
+            last_login_at=user.last_login_at.isoformat() if user.last_login_at else None
+        )
+
+    async def update_admin(self, user_id: int, req: AdminUpdateByAdminRequest, operator_id: int, ip: str | None = None, ua: str | None = None) -> AdminDetailResponse:
+        """更新管理员资料"""
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
+            
+        if req.phone is not None:
+            # 校验手机号冲突
+            if req.phone.strip():
+                existing_phone = await self.user_repo.get_user_by_phone(req.phone.strip())
+                if existing_phone and existing_phone.id != user_id:
+                    raise BusinessException(message="Phone number already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
+            user.phone = req.phone.strip() if req.phone.strip() else None
+            
+        if req.nickname is not None:
+            user.nickname = req.nickname
+            
+        if req.avatar_file_id is not None:
+            user.avatar_file_id = req.avatar_file_id
+            
+        await self.user_repo.update_user(user)
+        self._log_audit(operator_id, "update_admin", user_id, ip, ua)
+        await self.db.commit()
+        return await self.get_admin(user_id)
+
+    async def set_admin_status(self, user_id: int, new_status: str, operator_id: int, ip: str | None = None, ua: str | None = None):
+        """启用/禁用管理员"""
+        from fastapi import status as http_status
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=http_status.HTTP_404_NOT_FOUND)
+        
+        # 防止管理员禁用自己
+        if user_id == operator_id:
+            raise BusinessException(message="Cannot disable yourself", code=ErrorCode.FORBIDDEN.value, status_code=http_status.HTTP_403_FORBIDDEN)
+            
+        user.status = new_status
+        await self.user_repo.update_user(user)
+        self._log_audit(operator_id, f"set_admin_status_{new_status}", user_id, ip, ua)
+        await self.db.commit()
+
+    async def delete_admin(self, user_id: int, operator_id: int, ip: str | None = None, ua: str | None = None):
+        """软删除管理员"""
+        from datetime import datetime
+        from fastapi import status as http_status
+        
+        user = await self.user_repo.get_user_by_id(user_id)
+        if not user or user.account_type != "admin":
+            raise BusinessException(message="Admin not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=http_status.HTTP_404_NOT_FOUND)
+        
+        # 防止管理员删除自己
+        if user_id == operator_id:
+            raise BusinessException(message="Cannot delete yourself", code=ErrorCode.FORBIDDEN.value, status_code=http_status.HTTP_403_FORBIDDEN)
+            
+        user.deleted_at = datetime.utcnow()
+        await self.user_repo.update_user(user)
+        self._log_audit(operator_id, "delete_admin", user_id, ip, ua)
         await self.db.commit()
 
     # ------------------ Helpers ------------------

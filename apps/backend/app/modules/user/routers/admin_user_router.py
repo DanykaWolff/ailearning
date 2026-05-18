@@ -6,7 +6,8 @@ from app.modules.user.schemas.admin_user import (
     ResetStudentPasswordRequest, ResetAdminPasswordRequest,
     ResetAdminConfirmationPasswordRequest, AdminMeResponse,
     AdminUpdateRequest, StudentListResponse, StudentDetailResponse,
-    UserCreateResponse, AdminCreateResponse
+    UserCreateResponse, AdminCreateResponse, AdminListResponse,
+    AdminDetailResponse, AdminUpdateByAdminRequest
 )
 from app.modules.user.service import UserService
 from app.modules.user.models import User
@@ -153,4 +154,70 @@ async def reset_admin_confirmation_password(
 ):
     """重置管理员确认密码"""
     await service.reset_admin_confirmation_password(admin_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+    return success_response()
+
+@router.get("/admins", response_model=ApiResponse[AdminListResponse])
+async def get_admins(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+    current_admin: User = Depends(get_current_active_admin),
+    service: UserService = Depends(get_user_service)
+):
+    """查询管理员列表"""
+    data = await service.get_admins(skip, limit)
+    return success_response(data)
+
+@router.get("/admins/{admin_user_id}", response_model=ApiResponse[AdminDetailResponse])
+async def get_admin(
+    admin_user_id: int,
+    current_admin: User = Depends(get_current_active_admin),
+    service: UserService = Depends(get_user_service)
+):
+    """获取管理员详情"""
+    data = await service.get_admin(admin_user_id)
+    return success_response(data)
+
+@router.patch("/admins/{admin_user_id}", response_model=ApiResponse[AdminDetailResponse])
+async def update_admin(
+    admin_user_id: int,
+    req: AdminUpdateByAdminRequest,
+    request: Request,
+    current_admin: User = Depends(get_current_active_admin),
+    service: UserService = Depends(get_user_service)
+):
+    """修改管理员资料"""
+    data = await service.update_admin(admin_user_id, req, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+    return success_response(data)
+
+@router.post("/admins/{admin_user_id}/disable", response_model=ApiResponse[None])
+async def disable_admin(
+    admin_user_id: int,
+    request: Request,
+    current_admin: User = Depends(get_current_active_admin),
+    service: UserService = Depends(get_user_service)
+):
+    """禁用管理员"""
+    await service.set_admin_status(admin_user_id, "disabled", current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+    return success_response()
+
+@router.post("/admins/{admin_user_id}/enable", response_model=ApiResponse[None])
+async def enable_admin(
+    admin_user_id: int,
+    request: Request,
+    current_admin: User = Depends(get_current_active_admin),
+    service: UserService = Depends(get_user_service)
+):
+    """启用管理员"""
+    await service.set_admin_status(admin_user_id, "active", current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
+    return success_response()
+
+@router.delete("/admins/{admin_user_id}", response_model=ApiResponse[None])
+async def delete_admin(
+    admin_user_id: int,
+    request: Request,
+    current_admin: User = Depends(get_current_active_admin),
+    service: UserService = Depends(get_user_service)
+):
+    """删除管理员（软删除）"""
+    await service.delete_admin(admin_user_id, current_admin.id, request.client.host if request.client else None, request.headers.get("user-agent"))
     return success_response()

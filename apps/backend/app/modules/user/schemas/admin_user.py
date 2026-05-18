@@ -87,3 +87,27 @@ class AdminCreateResponse(BaseModel):
     username: str = Field(..., description="新创建的用户名")
     password: str = Field(..., description="最终确定的登录密码")
     confirmation_password: str = Field(..., description="最终确定的确认密码")
+
+class AdminDetailResponse(BaseModel):
+    """管理员详情响应"""
+    model_config = ConfigDict(from_attributes=True)
+    id: int = Field(..., description="管理员ID")
+    username: str = Field(..., description="管理员登录名")
+    phone: str | None = Field(None, description="管理员手机号")
+    nickname: str | None = Field(None, description="管理员显示昵称")
+    avatar_url: str | None = Field(None, description="管理员头像直链")
+    status: str = Field(..., description="账号状态：active, disabled")
+    must_change_password: bool = Field(..., description="是否处于被强制要求修改密码的状态")
+    created_at: str = Field(..., description="账号创建时间")
+    last_login_at: str | None = Field(None, description="最后登录时间")
+
+class AdminListResponse(BaseModel):
+    """管理员列表响应"""
+    total: int = Field(..., description="符合查询条件的管理员总数")
+    items: list[AdminDetailResponse] = Field(..., description="当前页的管理员详细记录列表")
+
+class AdminUpdateByAdminRequest(BaseModel):
+    """管理员修改其他管理员资料请求"""
+    phone: str | None = Field(None, description="要更新的手机号")
+    nickname: str | None = Field(None, description="要更新的昵称")
+    avatar_file_id: int | None = Field(None, description="上传的新头像文件ID")
