@@ -68,20 +68,6 @@ class AdminSecuritySetting(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False, comment="创建时间")
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False, comment="最后更新时间")
 
-class InitialCredential(Base):
-    """
-    账号初始凭据发放表。
-    用于记录管理员给学生批量生成的初始账号或动态分配的一次性凭据。
-    """
-    __tablename__ = "initial_credentials"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, comment="主键ID")
-    user_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False, comment="关联的用户ID")
-    credential_hash: Mapped[str] = mapped_column(String(255), nullable=False, comment="初始凭据哈希(避免明文存储)")
-    credential_type: Mapped[str] = mapped_column(String(32), nullable=False, comment="凭据类型(password/ticket)")
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, comment="初始凭据的有效截止时间")
-    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, comment="凭据被使用/消耗的时间(为空代表未消费)")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False, comment="记录生成时间")
 
 class UserImportBatch(Base):
     """

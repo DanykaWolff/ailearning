@@ -42,7 +42,7 @@ async def import_students_batch(
     """
     通过 file_id 批量导入学生账号与档案
     """
-    data = await service.import_students(req.file_id, current_admin.id)
+    data = await service.import_students(req.file_id, current_admin.id, req.mode)
     return success_response(data)
 
 @router.get("/{batch_id}", response_model=ApiResponse[UserImportBatchResponse])

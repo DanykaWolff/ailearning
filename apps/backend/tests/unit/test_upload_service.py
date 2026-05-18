@@ -55,16 +55,18 @@ async def test_get_file_success_owner(upload_service):
     record = await upload_service.get_file(file_id=10, user_id=1, client_type="student")
     assert record == mock_record
 
+from app.core.exceptions import BusinessException
+
 @pytest.mark.asyncio
 async def test_get_file_forbidden_for_student(upload_service):
     mock_record = MagicMock(spec=UploadedFile)
-    mock_record.uploader_user_id = 2 # Different owner
-    
+    mock_record.uploader_user_id = 2  # Different owner
+
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = mock_record
     upload_service.db.execute.return_value = mock_result
-    
-    with pytest.raises(HTTPException) as exc:
+
+    with pytest.raises(BusinessException) as exc:
         await upload_service.get_file(file_id=10, user_id=1, client_type="student")
-        
+
     assert exc.value.status_code == 403

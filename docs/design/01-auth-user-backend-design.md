@@ -148,6 +148,7 @@
 - 管理员确认密码独立于登录密码。
 - 创建其他管理员、重置账号、审核通过并发放激励时需要校验。
 - 确认密码失败必须写审计日志。
+- **锁定机制**：连续失败 5 次后锁定 30 分钟（`locked_until` 字段记录解锁时间）。锁定期间任何校验请求直接拒绝并写审计日志。校验成功后重置 `failed_attempt_count = 0` 和 `locked_until = null`。修改确认密码成功后同样重置锁定状态。
 
 ### 4.4 `refresh_tokens`
 
@@ -158,7 +159,7 @@ Refresh token 会话表，支持同端多设备在线。
 | `id` | bigint | PK | Token ID |
 | `user_id` | bigint | not null, index | 用户 ID，无外键 |
 | `client_type` | varchar(32) | not null, index | `mobile` / `admin` |
-| `refresh_token_hash` | varchar(255) | not null, unique | refresh token 哈希 |
+| `refresh_token_hash` | varchar(64) | not null, unique | refresh token 的 sha256 哈希（hex，64字符） |
 | `device_id` | varchar(128) | nullable, index | 设备 ID |
 | `device_name` | varchar(128) | nullable | 设备名称 |
 | `platform` | varchar(32) | nullable | 平台 |
@@ -171,9 +172,10 @@ Refresh token 会话表，支持同端多设备在线。
 | `updated_at` | datetime | not null | 更新时间 |
 
 规则：
-- 只保存 refresh token 哈希。
+- 只保存 refresh token 的 **sha256 哈希**（非 bcrypt）。sha256 是确定性哈希，支持数据库直查（`WHERE refresh_token_hash = sha256(token)`），且 token 本身为 `secrets.token_urlsafe(32)` 生成的高熵随机值（~256 位），无需慢哈希保护。
 - access token 使用 JWT，不入库。
 - refresh token 轮换时旧 token 标记为 revoked，新建一条记录。
+- **部署注意**：从 bcrypt 迁移到 sha256 时，需清空旧 refresh_tokens 数据，强制所有用户重新登录（迁移脚本已包含此步骤）。
 
 ### 4.5 `login_logs`
 
@@ -298,23 +300,16 @@ Refresh token 会话表，支持同端多设备在线。
 | `reward_asset` | `image` / `video` | `uploads/rewards/{yyyy}/{mm}/` |
 | `learning_media` | `image` / `video` / `audio` / `document` | `uploads/learning/{yyyy}/{mm}/` |
 
-### 4.10 `initial_credentials`
+### 4.10 ~~`initial_credentials`~~（已移除）
 
-初始化凭证记录表。
-
-| 字段 | 类型 | 约束 | 说明 |
-|------|------|------|------|
-| `id` | bigint | PK | 凭证 ID |
-| `user_id` | bigint | not null, index | 用户 ID，无外键 |
-| `credential_hash` | varchar(255) | not null | 初始密码 hash |
-| `credential_type` | varchar(32) | not null | `login_password` / `admin_confirmation_password` |
-| `expires_at` | datetime | nullable | 过期时间 |
-| `used_at` | datetime | nullable | 使用时间 |
-| `created_at` | datetime | not null | 创建时间 |
-
-规则：
-- 不长期保存明文初始密码。
-- 明文初始密码只出现在导入结果文件或创建结果响应中，且接口必须受管理员权限控制。
+> **决策记录**：`initial_credentials` 表已于 2026-05-18 移除。
+>
+> 原设计意图是记录初始密码哈希以便首次改密时校验，并追踪凭证是否已使用。经评估，该功能已被以下机制完全覆盖：
+> - `users.password_hash`：直接存储初始密码哈希，`change_initial_password` 接口直接校验即可。
+> - `users.must_change_password`：精确追踪"初始密码是否已被修改"状态。
+> - `audit_logs`：记录 `change_initial_password` 操作，可追溯改密时间。
+>
+> 保留该表只会增加维护成本而无额外收益，故删除。
 
 ## 5. 批量导入幂等与去重策略
 
@@ -453,11 +448,10 @@ Refresh token 会话表，支持同端多设备在线。
 
 1. 校验学生登录态。
 2. 校验 `must_change_password = true`。
-3. 校验旧密码或初始密码。
+3. 校验旧密码或初始密码（直接与 `users.password_hash` 比对）。
 4. 更新 `password_hash`。
 5. 设置 `must_change_password = false`。
-6. 标记初始化凭证已使用。
-7. 写审计日志。
+6. 写审计日志（action: `change_initial_password`）。
 
 ### 7.3 创建管理员
 
@@ -517,8 +511,8 @@ Refresh token 会话表，支持同端多设备在线。
   - Payload：包含 `sub` (user_id), `jti` (唯一标识), `exp` (过期时间), `type` (端类型)。
   - 存储：前端内存或加密存储。
 - **Refresh Token**：
-  - 类型：随机安全字符串（32位 tokensafe）。
-  - 存储：数据库 `refresh_tokens` 表，存储哈希值。
+  - 类型：随机安全字符串（`secrets.token_urlsafe(32)`，~256 位熵）。
+  - 存储：数据库 `refresh_tokens` 表，存储 **sha256 哈希**（hex，64字符）。sha256 是确定性哈希，支持数据库直查；token 本身高熵，无需 bcrypt 慢哈希保护。
   - 作用：用于在 Access Token 过期后静默获取新 Token。
 
 ### 9.2 差异化过期策略

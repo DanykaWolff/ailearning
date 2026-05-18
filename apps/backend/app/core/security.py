@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import hashlib
 import secrets
 
 import bcrypt
@@ -15,6 +16,15 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+
+
+def hash_token(token: str) -> str:
+    """对高熵随机 token（如 refresh token）做 sha256 哈希。
+    
+    与 bcrypt 不同，sha256 是确定性的，支持数据库直查（WHERE hash = sha256(token)）。
+    对随机 token 使用 sha256 安全性足够——token 本身有 ~256 位熵，无法被字典攻击。
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def create_access_token(subject: Any, expires_delta: timedelta | None = None) -> str:

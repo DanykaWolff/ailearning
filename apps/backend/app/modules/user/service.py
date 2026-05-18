@@ -80,7 +80,33 @@ class UserService:
         return user
 
     async def create_admin(self, req: AdminCreateRequest, creator_id: int) -> tuple[User, str, str]:
-        """创建子级系统管理员账号。"""
+        """创建子级系统管理员账号。
+        
+        高危操作：内部会校验 creator 的确认密码，调用方无需在 router 层重复校验。
+        """
+        # 校验操作人的确认密码（高危操作前置门禁，统一在 service 层执行）
+        admin_sec = await self.admin_sec_repo.get_by_user_id(creator_id)
+        if not admin_sec:
+            raise BusinessException(
+                message="Admin security settings not found",
+                code=ErrorCode.FORBIDDEN.value,
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if not verify_password(req.confirmation_password, admin_sec.confirmation_password_hash):
+            self.db.add(AuditLog(
+                operator_user_id=creator_id,
+                action="create_admin",
+                target_type="user",
+                target_id=None,
+                result="failed",
+                reason="Invalid confirmation password",
+            ))
+            await self.db.commit()
+            raise BusinessException(
+                message="Invalid confirmation password",
+                code=ErrorCode.PASSWORD_ERROR.value,
+            )
+
         existing = await self.user_repo.get_user_by_username(req.username)
         if existing:
             raise BusinessException(message="Username already exists", code=ErrorCode.USER_ALREADY_EXISTS.value)
@@ -108,11 +134,11 @@ class UserService:
         user = await self.user_repo.create_user(user)
         
         # 所有的管理员创建时，必须自动开通高危确认密码
-        admin_sec = AdminSecuritySetting(
+        new_admin_sec = AdminSecuritySetting(
             user_id=user.id,
             confirmation_password_hash=hash_password(raw_confirm_pwd)
         )
-        await self.admin_sec_repo.create(admin_sec)
+        await self.admin_sec_repo.create(new_admin_sec)
         await self.db.commit()
         return user, raw_password, raw_confirm_pwd
 
@@ -226,13 +252,14 @@ class UserService:
         await self.db.commit()
         return await self.get_student(user_id)
 
-    async def set_student_status(self, user_id: int, status: str, operator_id: int, ip: str | None = None, ua: str | None = None):
+    async def set_student_status(self, user_id: int, new_status: str, operator_id: int, ip: str | None = None, ua: str | None = None):
+        from fastapi import status as http_status
         user = await self.user_repo.get_user_by_id(user_id)
         if not user or user.account_type != "student":
-            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=status.HTTP_404_NOT_FOUND)
-        user.status = status
+            raise BusinessException(message="Student not found", code=ErrorCode.USER_NOT_EXISTS.value, status_code=http_status.HTTP_404_NOT_FOUND)
+        user.status = new_status
         await self.user_repo.update_user(user)
-        self._log_audit(operator_id, f"set_student_status_{status}", user_id, ip, ua)
+        self._log_audit(operator_id, f"set_student_status_{new_status}", user_id, ip, ua)
         await self.db.commit()
 
     async def reset_student_password(self, user_id: int, req: ResetStudentPasswordRequest, operator_id: int, ip: str | None = None, ua: str | None = None):

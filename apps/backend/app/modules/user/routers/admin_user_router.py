@@ -9,16 +9,12 @@ from app.modules.user.schemas.admin_user import (
     UserCreateResponse, AdminCreateResponse
 )
 from app.modules.user.service import UserService
-from app.modules.auth.service import AuthService
 from app.modules.user.models import User
 
 router = APIRouter()
 
 def get_user_service(db: DbSession, redis: RedisClient) -> UserService:
     return UserService(db, redis)
-
-def get_auth_service(db: DbSession, redis: RedisClient) -> AuthService:
-    return AuthService(db, redis)
 
 @router.post("/students", response_model=ApiResponse[UserCreateResponse])
 async def create_student(
@@ -103,19 +99,17 @@ async def reset_student_password(
 async def create_admin(
     req: AdminCreateRequest,
     current_admin: User = Depends(get_current_active_admin),
-    user_service: UserService = Depends(get_user_service),
-    auth_service: AuthService = Depends(get_auth_service)
+    service: UserService = Depends(get_user_service),
 ):
     """
-    创建其他管理员
+    创建其他管理员（高危操作，需在请求体中携带当前管理员的确认密码）
     """
-    await auth_service.verify_admin_confirmation_password(current_admin.id, req.confirmation_password)
-    user, raw_pwd, raw_confirm_pwd = await user_service.create_admin(req, current_admin.id)
+    user, raw_pwd, raw_confirm_pwd = await service.create_admin(req, current_admin.id)
     return success_response(AdminCreateResponse(
-        id=user.id, 
-        username=user.username, 
-        password=raw_pwd, 
-        confirmation_password=raw_confirm_pwd
+        id=user.id,
+        username=user.username,
+        password=raw_pwd,
+        confirmation_password=raw_confirm_pwd,
     ))
 
 @router.get("/me", response_model=ApiResponse[AdminMeResponse])

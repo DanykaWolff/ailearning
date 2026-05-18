@@ -64,6 +64,26 @@ class StudentProfileRepository:
             .where(StudentProfile.user_id.in_(user_ids), StudentProfile.deleted_at.is_(None))
         )
         return list(result.scalars().all())
+
+    async def get_profile_by_student_code(self, student_code: str) -> Optional[StudentProfile]:
+        """按系统学生编号精确查找（强身份匹配）。"""
+        result = await self.db.execute(
+            select(StudentProfile).where(
+                StudentProfile.student_code == student_code,
+                StudentProfile.deleted_at.is_(None),
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def get_profiles_by_import_match_key(self, import_match_key: str) -> list[StudentProfile]:
+        """按软匹配键查找，可能返回 0、1 或多条（多条时标记失败）。"""
+        result = await self.db.execute(
+            select(StudentProfile).where(
+                StudentProfile.import_match_key == import_match_key,
+                StudentProfile.deleted_at.is_(None),
+            )
+        )
+        return list(result.scalars().all())
         
     async def create_profile(self, profile: StudentProfile) -> StudentProfile:
         self.db.add(profile)
@@ -84,6 +104,11 @@ class AdminSecurityRepository:
         return result.scalar_one_or_none()
 
     async def create(self, setting: AdminSecuritySetting) -> AdminSecuritySetting:
+        self.db.add(setting)
+        await self.db.flush()
+        return setting
+
+    async def update(self, setting: AdminSecuritySetting) -> AdminSecuritySetting:
         self.db.add(setting)
         await self.db.flush()
         return setting

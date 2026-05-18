@@ -59,8 +59,8 @@ app/
 ├── middleware/              # HTTP 中间件
 │   ├── trace.py             # 全链路 trace_id 注入
 │   ├── logging.py           # 请求/响应日志记录
-│   ├── auth.py              # 登录态校验与注入
-│   └── cors.py              # 跨域配置
+│   └── cors.py              # 跨域配置（当前由 FastAPI CORSMiddleware 处理）
+│                            # 注：鉴权逻辑在 core/dependencies.py，不在 middleware 层
 │
 ├── workers/                 # 异步任务 (ARQ，当前业务暂不强依赖)
 │   ├── ai_tasks.py          # 耗时的 AI 文本/语音处理任务

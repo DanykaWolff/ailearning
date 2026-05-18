@@ -78,8 +78,8 @@ class UploadService:
             extension=ext,
             size_bytes=size_bytes,
             sha256=sha256_hash,
-            status="active",
-            scan_status="passed"
+            status="uploaded",
+            scan_status="skipped"
         )
         self.db.add(record)
         await self.db.commit()

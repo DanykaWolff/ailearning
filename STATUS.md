@@ -50,8 +50,15 @@
 
 ## 📝 最近日志与备忘 (Changelog / Notes)
 
+* **[2026-05-18]**: 完成高优先级 Bug 修复与安全加固（5项）：
+    1. **导入幂等与去重逻辑完整实现**：`import_service.py` 全面重写，实现 row_hash 行内去重、import_match_key 软匹配键生成、分层匹配策略（账号唯一字段 → 软匹配）、upsert 模式、skipped_count 正确统计、文件权限校验（purpose/file_category/uploader 三重校验）。
+    2. **确认密码锁定机制**：`AuthService.verify_admin_confirmation_password()` 实现连续失败 5 次锁定 30 分钟，锁定期间直接拒绝并写审计日志，成功后重置计数。
+    3. **删除 InitialCredential 表**：功能已由 `must_change_password` + `audit_logs` 完全覆盖，删除冗余表和模型，生成并执行 Alembic 迁移 `a1b2c3d4e5f6`。
+    4. **Refresh Token 改用 sha256**：`core/security.py` 新增 `hash_token()` 函数，`auth/service.py` 全面替换 bcrypt 为 sha256，修复全表扫描 bug（原代码无 user_id 过滤），迁移时清空旧 bcrypt token 数据。
+    5. **`set_student_status` 命名冲突 crash 修复**：参数名 `status` 改为 `new_status`，消除与 `fastapi.status` 模块的命名冲突。
+* **[验证记录]**: `task test-backend` 通过 21 项测试（全部通过）；Alembic 当前版本为 `a1b2c3d4e5f6 (head)`；数据库迁移已执行（drop initial_credentials, alter refresh_token_hash 列长度至 64）。
 * **[最近更新]**: 完成 Auth/User 业务需求和后端设计闭环。明确了学生登录重置逻辑、首个管理员的脚本（`scripts/init_admin.py`）安全创建策略，以及补充了管理员确认密码修改与重置 API。目前进入后端纵切实现阶段。
-* **[验证记录]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；Alembic 当前版本为 `c4e5eaee2cd0 (head)`；`task export-openapi` 已生成 `contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
+* **[验证记录（历史）]**: `task test-backend` 通过 9 项测试；Redis 测试地址 `redis://172.18.0.240:6379/44` 的 ping/set/get/delete 通过；`task export-openapi` 已生成 `contracts/openapi-admin.json` 与 `contracts/openapi-mobile.json`。
 * **[部署备注]**: 后端 Dockerfile 已改为 uv 构建，不再依赖 `requirements.txt`；本机 Docker Desktop Linux engine 未运行，镜像构建需在 Docker daemon 可用后复测。
 * **[架构沉淀]**: 确立 Monorepo 开发体验 (DX) 架构。引入 `.code-workspace` 彻底解决 IDE 多语言插件冲突问题；确立分布式 AI Context (`CLAUDE.md`) 规则；创建此 `STATUS.md` 用于全局进度统筹。
 * **[审计发现]**: 
